@@ -1,0 +1,38 @@
+# docker-compose.yml (Runs cleanly with zero .env file and zero secret keys)
+services:
+  backend:
+    build: ./backend
+    container_name: fixloop-backend
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - DB_PATH=/app/data/fixloop.db
+      - UPLOAD_DIR=/app/data/uploads
+    volumes:
+      - fixloop_data:/app/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: fixloop-frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  fixloop_data:

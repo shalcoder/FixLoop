@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: fixloop
+    runtime: docker
+    dockerfilePath: ./deploy/Dockerfile.combined
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DB_PATH
+        value: /app/data/fixloop.db
+      - key: UPLOAD_DIR
+        value: /app/data/uploads
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: SARVAM_API_KEY
+        sync: false
