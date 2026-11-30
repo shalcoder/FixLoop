@@ -626,3 +626,9 @@ button:disabled { cursor: not-allowed; opacity: .68; }
 .officer-success-badge { display: inline-flex; align-items: center; gap: 7px; background: #eaf5ee; color: #1b4d3e; border-radius: 999px; padding: 7px 14px; font-size: 13.5px; font-weight: 700; }
 .officer-auth-success h2 { margin: 4px 0 0; font-size: 22px; }
 .officer-auth-success p { margin: 0 0 8px; font-size: 14.5px; color: #5c6a61; }
+
+/* Camera Photo Capture */
+.evidence-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.camera-dialog { width: min(500px, 94vw); background: #ffffff; border-radius: 24px; box-shadow: 0 28px 64px rgba(15, 31, 24, 0.28); overflow: hidden; z-index: 2500; }
+.camera-stage { width: 100%; aspect-ratio: 4 / 3; background: #14221b; border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; margin: 10px 0 14px; }
+.camera-preview-media { width: 100%; height: 100%; object-fit: cover; display: block; }

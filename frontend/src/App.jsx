@@ -5,6 +5,7 @@ import {
   ArrowRight,
   AudioLines,
   Bell,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -39,6 +40,7 @@ import { SplashMandala, SplashSkyline } from "./components/hero/SplashArtwork.js
 import WarliCommunityArt from "./components/hero/WarliCommunityArt.jsx";
 import { LeafletComplaintsMap, LeafletPinPicker, regionCenter } from "./components/LeafletMap.jsx";
 import { VoiceStatusChecker } from "./components/VoiceStatusChecker.jsx";
+import { CameraCaptureModal } from "./components/CameraCaptureModal.jsx";
 
 const LANGUAGES = [
   { value: "auto", label: "Auto detect" },
@@ -1510,6 +1512,7 @@ function ReportDialog({ initialLanguage, initialCategory, region, onClose, onCre
   const [longitudeText, setLongitudeText] = useState("");
   const [photo, setPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState("");
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [phase, setPhase] = useState("capture");
   const [listening, setListening] = useState(false);
   const [transcribingAudio, setTranscribingAudio] = useState(false);
@@ -1796,8 +1799,7 @@ function ReportDialog({ initialLanguage, initialCategory, region, onClose, onCre
     window.speechSynthesis.speak(utterance);
   };
 
-  const choosePhoto = (event) => {
-    const selected = event.target.files?.[0] || null;
+  const applySelectedPhoto = (selected) => {
     setError("");
     if (selected && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(selected.type)) {
       setError("Choose a JPG, PNG, WebP or GIF image.");
@@ -1812,6 +1814,10 @@ function ReportDialog({ initialLanguage, initialCategory, region, onClose, onCre
     photoPreviewRef.current = preview;
     setPhotoPreview(preview);
     setPhoto(selected);
+  };
+
+  const choosePhoto = (event) => {
+    applySelectedPhoto(event.target.files?.[0] || null);
   };
 
   const removePhoto = () => {
@@ -1885,11 +1891,15 @@ function ReportDialog({ initialLanguage, initialCategory, region, onClose, onCre
             {mergeId && <button className="text-button clear-merge" onClick={() => setMergeId("")}>Start a new report instead</button>}
           </div>}
           <div className="evidence-field">
-            <div><strong>ADD A PHOTO <small>OPTIONAL</small></strong><p>A photo helps the city team understand what’s going on.</p></div>
+            <div><strong>ADD A PHOTO <small>OPTIONAL</small></strong><p>Attach an image or take one with your camera.</p></div>
             <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={choosePhoto} hidden />
-            <button className="upload-button" onClick={() => fileRef.current?.click()}><Upload size={15} />{photo ? "Change photo" : "Add photo"}</button>
+            <div className="evidence-actions">
+              <button type="button" className="upload-button" onClick={() => setCameraOpen(true)}><Camera size={15} /> Take photo</button>
+              <button type="button" className="upload-button" onClick={() => fileRef.current?.click()}><Upload size={15} />{photo ? "Change file" : "Add photo"}</button>
+            </div>
           </div>
           {photo && <div className="photo-chip"><img src={photoPreview} alt="" /><span><CheckCircle2 size={14} />{photo.name}</span><button onClick={removePhoto} aria-label="Remove photo"><X size={14} /></button></div>}
+          {cameraOpen && <CameraCaptureModal onClose={() => setCameraOpen(false)} onCapture={(file) => { applySelectedPhoto(file); setCameraOpen(false); }} />}
         </>}
         {error && <div className="dialog-error" role="alert"><CircleHelp size={18} />{error}</div>}
         <div className="dialog-actions">
@@ -1925,6 +1935,7 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
   const [progressNote, setProgressNote] = useState(complaint.progress_note || "");
   const [completionPhoto, setCompletionPhoto] = useState(null);
   const [completionPreview, setCompletionPreview] = useState("");
+  const [completionCameraOpen, setCompletionCameraOpen] = useState(false);
   const fileRef = useRef(null);
   const completionFileRef = useRef(null);
   const isCitizenVerify = complaint.status === "Marked Resolved";
@@ -2037,8 +2048,7 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
     }
   };
 
-  const chooseCompletionPhoto = (event) => {
-    const selected = event.target.files?.[0] || null;
+  const applyCompletionPhoto = (selected) => {
     setError("");
     if (selected && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(selected.type)) {
       setError("Choose a JPG, PNG, WebP or GIF image.");
@@ -2051,6 +2061,10 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
     if (completionPreview) URL.revokeObjectURL(completionPreview);
     setCompletionPreview(selected ? URL.createObjectURL(selected) : "");
     setCompletionPhoto(selected);
+  };
+
+  const chooseCompletionPhoto = (event) => {
+    applyCompletionPhoto(event.target.files?.[0] || null);
   };
 
   const removeCompletionPhoto = () => {
@@ -2226,10 +2240,14 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
                 />
               </label>
               <div className="evidence-field">
-                <div><strong>COMPLETION EVIDENCE <small>OPTIONAL</small></strong><p>Attach a repair photo when updating or marking resolved.</p></div>
+                <div><strong>COMPLETION EVIDENCE <small>OPTIONAL</small></strong><p>Attach a repair photo or capture with camera.</p></div>
                 <input ref={completionFileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={chooseCompletionPhoto} hidden />
-                <button type="button" className="upload-button" onClick={() => completionFileRef.current?.click()}><Upload size={15} />{completionPhoto ? "Change photo" : "Add photo"}</button>
+                <div className="evidence-actions">
+                  <button type="button" className="upload-button" onClick={() => setCompletionCameraOpen(true)}><Camera size={15} /> Take photo</button>
+                  <button type="button" className="upload-button" onClick={() => completionFileRef.current?.click()}><Upload size={15} />{completionPhoto ? "Change file" : "Add photo"}</button>
+                </div>
               </div>
+              {completionCameraOpen && <CameraCaptureModal onClose={() => setCompletionCameraOpen(false)} onCapture={(file) => { applyCompletionPhoto(file); setCompletionCameraOpen(false); }} />}
               {completionPhoto && (
                 <div className="photo-chip">
                   <img src={completionPreview} alt="" />
