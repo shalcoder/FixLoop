@@ -1890,17 +1890,17 @@ function ReportDialog({ initialLanguage, initialCategory, region, onClose, onCre
             </label>)}
             {mergeId && <button className="text-button clear-merge" onClick={() => setMergeId("")}>Start a new report instead</button>}
           </div>}
-          <div className="evidence-field">
-            <div><strong>ADD A PHOTO <small>OPTIONAL</small></strong><p>Attach an image or take one with your camera.</p></div>
-            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={choosePhoto} hidden />
-            <div className="evidence-actions">
-              <button type="button" className="upload-button" onClick={() => setCameraOpen(true)}><Camera size={15} /> Take photo</button>
-              <button type="button" className="upload-button" onClick={() => fileRef.current?.click()}><Upload size={15} />{photo ? "Change file" : "Add photo"}</button>
-            </div>
-          </div>
-          {photo && <div className="photo-chip"><img src={photoPreview} alt="" /><span><CheckCircle2 size={14} />{photo.name}</span><button onClick={removePhoto} aria-label="Remove photo"><X size={14} /></button></div>}
-          {cameraOpen && <CameraCaptureModal onClose={() => setCameraOpen(false)} onCapture={(file) => { applySelectedPhoto(file); setCameraOpen(false); }} />}
         </>}
+        <div className="evidence-field">
+          <div><strong>ADD A PHOTO <small>OPTIONAL</small></strong><p>Attach an image or take one with your camera.</p></div>
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={choosePhoto} hidden />
+          <div className="evidence-actions">
+            <button type="button" className="upload-button" onClick={() => setCameraOpen(true)}><Camera size={15} /> Take photo</button>
+            <button type="button" className="upload-button" onClick={() => fileRef.current?.click()}><Upload size={15} />{photo ? "Change file" : "Add photo"}</button>
+          </div>
+        </div>
+        {photo && <div className="photo-chip"><img src={photoPreview} alt="" /><span><CheckCircle2 size={14} />{photo.name}</span><button onClick={removePhoto} aria-label="Remove photo"><X size={14} /></button></div>}
+        {cameraOpen && <CameraCaptureModal onClose={() => setCameraOpen(false)} onCapture={(file) => { applySelectedPhoto(file); setCameraOpen(false); }} />}
         {error && <div className="dialog-error" role="alert"><CircleHelp size={18} />{error}</div>}
         <div className="dialog-actions">
           {phase === "capture" ? <button className="primary-button full-button" onClick={analyzeReport} disabled={busy}>
