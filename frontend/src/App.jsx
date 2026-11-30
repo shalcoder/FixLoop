@@ -359,7 +359,9 @@ function App() {
 
   const switchToCitizen = () => {
     saveRoleSession({ role: "citizen", token: "citizen-demo", label: "Neighbourhood resident" });
-    setNotice("Switched to Citizen role.");
+    setPage("home");
+    setTicketOpen(null);
+    setNotice("Logged out of Municipal Officer mode. Returned to Citizen view.");
   };
 
   const notificationItems = regionalComplaints
@@ -456,32 +458,52 @@ function App() {
         </div>
 
         <nav className="primary-nav" aria-label="Main navigation">
-          <div className="nav-caption">CITIZEN</div>
-          <NavButton icon={Compass} label="Overview" active={page === "home"} onClick={() => selectPage("home")} />
-          <NavButton icon={FileCheck2} label="My reports" active={page === "reports"} count={regionalComplaints.length} onClick={() => selectPage("reports")} />
-          <NavButton icon={MessageCircle} label="Community" active={page === "community"} onClick={() => selectPage("community")} />
-          <NavButton icon={MapPin} label="Area map" active={page === "map"} onClick={() => selectPage("map")} />
-          <div className="nav-caption nav-caption-spaced">CITY SERVICES</div>
-          <NavButton icon={Construction} label="Roads & repairs" active={page === "roads"} onClick={() => selectPage("roads")} />
-          <NavButton icon={CircleHelp} label="How it works" active={page === "how"} onClick={() => selectPage("how")} />
+          {roleSession.role === "officer" ? (
+            <>
+              <div className="nav-caption">MUNICIPAL OFFICER</div>
+              <NavButton icon={ShieldCheck} label="Operations dashboard" active={page === "operations"} count={complaints.length} onClick={() => selectPage("operations")} />
+              <NavButton icon={MapPin} label="Area map" active={page === "map"} onClick={() => selectPage("map")} />
+              <div className="nav-caption nav-caption-spaced">SESSION</div>
+              <NavButton icon={ArrowLeft} label="Log out" active={false} onClick={switchToCitizen} />
+            </>
+          ) : (
+            <>
+              <div className="nav-caption">CITIZEN</div>
+              <NavButton icon={Compass} label="Overview" active={page === "home"} onClick={() => selectPage("home")} />
+              <NavButton icon={FileCheck2} label="My reports" active={page === "reports"} count={regionalComplaints.length} onClick={() => selectPage("reports")} />
+              <NavButton icon={MessageCircle} label="Community" active={page === "community"} onClick={() => selectPage("community")} />
+              <NavButton icon={MapPin} label="Area map" active={page === "map"} onClick={() => selectPage("map")} />
+              <div className="nav-caption nav-caption-spaced">CITY SERVICES</div>
+              <NavButton icon={Construction} label="Roads & repairs" active={page === "roads"} onClick={() => selectPage("roads")} />
+              <NavButton icon={CircleHelp} label="How it works" active={page === "how"} onClick={() => selectPage("how")} />
+            </>
+          )}
         </nav>
 
         <div className="sidebar-bottom">
-          <button className="ops-switch" onClick={() => selectPage("operations")}>
-            <span className="ops-icon"><ShieldCheck size={21} /></span>
-            <span><strong>City operations</strong><small>{roleSession.role === "officer" ? "Officer signed in" : "Municipal workspace"}</small></span>
-            <ArrowRight size={18} />
-          </button>
+          {roleSession.role === "officer" ? (
+            <button className="ops-switch" onClick={switchToCitizen}>
+              <span className="ops-icon"><ArrowLeft size={21} /></span>
+              <span><strong>Log out</strong><small>Return to Citizen mode</small></span>
+              <ArrowRight size={18} />
+            </button>
+          ) : (
+            <button className="ops-switch" onClick={() => selectPage("operations")}>
+              <span className="ops-icon"><ShieldCheck size={21} /></span>
+              <span><strong>City operations</strong><small>Municipal workspace</small></span>
+              <ArrowRight size={18} />
+            </button>
+          )}
           <button
             type="button"
             className="sidebar-profile sidebar-profile-btn"
             onClick={() => (roleSession.role === "officer" ? switchToCitizen() : setOfficerLoginOpen(true))}
-            title={roleSession.role === "officer" ? "Switch back to Citizen" : "Sign in as Municipal Officer"}
+            title={roleSession.role === "officer" ? "Log out to Citizen mode" : "Sign in as Municipal Officer"}
           >
             <div className="avatar">{roleSession.role === "officer" ? "M" : "A"}</div>
             <div>
               <strong>{roleSession.role === "officer" ? "Municipal Officer" : "Neighbourhood resident"}</strong>
-              <small>{roleSession.role === "officer" ? "Click to switch to Citizen" : `${selectedRegion.city}, India`}</small>
+              <small>{roleSession.role === "officer" ? "Authenticated · Log out" : `${selectedRegion.city}, India`}</small>
             </div>
             <MoreHorizontal size={20} className="muted-icon" />
           </button>
@@ -634,6 +656,7 @@ function App() {
         {page === "operations" && <OperationsPage
           complaints={visibleOperationsComplaints}
           allComplaints={complaints}
+          region={selectedRegion}
           search={search}
           setSearch={setSearch}
           statusFilter={statusFilter}
@@ -649,11 +672,21 @@ function App() {
       </main>
 
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        <button className={page === "home" ? "active" : ""} onClick={() => selectPage("home")}><Compass size={20} /><span>Home</span></button>
-        <button className={page === "reports" ? "active" : ""} onClick={() => selectPage("reports")}><FileCheck2 size={18} /><span>Reports</span></button>
-        <button className={page === "community" ? "active" : ""} onClick={() => selectPage("community")}><MessageCircle size={18} /><span>Community</span></button>
-        <button className={page === "map" ? "active" : ""} onClick={() => selectPage("map")}><MapPin size={18} /><span>Map</span></button>
-        <button className={page === "operations" ? "active" : ""} onClick={() => selectPage("operations")}><ShieldCheck size={18} /><span>City ops</span></button>
+        {roleSession.role === "officer" ? (
+          <>
+            <button className={page === "operations" ? "active" : ""} onClick={() => selectPage("operations")}><ShieldCheck size={18} /><span>Operations</span></button>
+            <button className={page === "map" ? "active" : ""} onClick={() => selectPage("map")}><MapPin size={18} /><span>Area map</span></button>
+            <button onClick={switchToCitizen}><ArrowLeft size={18} /><span>Log out</span></button>
+          </>
+        ) : (
+          <>
+            <button className={page === "home" ? "active" : ""} onClick={() => selectPage("home")}><Compass size={20} /><span>Home</span></button>
+            <button className={page === "reports" ? "active" : ""} onClick={() => selectPage("reports")}><FileCheck2 size={18} /><span>Reports</span></button>
+            <button className={page === "community" ? "active" : ""} onClick={() => selectPage("community")}><MessageCircle size={18} /><span>Community</span></button>
+            <button className={page === "map" ? "active" : ""} onClick={() => selectPage("map")}><MapPin size={18} /><span>Map</span></button>
+            <button className={page === "operations" ? "active" : ""} onClick={() => selectPage("operations")}><ShieldCheck size={18} /><span>City ops</span></button>
+          </>
+        )}
       </nav>
 
       {reportOpen && <ReportDialog
@@ -691,6 +724,8 @@ function App() {
         onSuccess={(session) => {
           saveRoleSession(session);
           setOfficerLoginOpen(false);
+          setPage("operations");
+          setTicketOpen(null);
           setNotice("Signed in as Municipal Officer.");
         }}
       />}
@@ -1132,17 +1167,38 @@ function HowItWorksPage({ onReport, onViewMap, onViewCommunity }) {
   </div>;
 }
 
-function OperationsPage({ complaints, allComplaints, search, setSearch, statusFilter, setStatusFilter, loading, roleSession, onRequestOfficerLogin, onSwitchCitizen, onOpenTicket, onUpdated, onRefresh }) {
+const OFFICER_DEPARTMENTS = [
+  { key: "Road Maintenance", label: "Roads", categories: ["Pothole", "Broken Road Edge"] },
+  { key: "Sanitation & Drainage", label: "Sanitation", categories: ["Open Manhole"] },
+  { key: "Water & Stormwater", label: "Water", categories: ["Waterlogging"] },
+  { key: "Streetlight & Electricity", label: "Electricity", categories: ["Streetlight"] },
+  { key: "Drainage & Sewerage", label: "Drainage", categories: ["Waterlogging", "Open Manhole"] },
+];
+
+function OperationsPage({ complaints, allComplaints, region, search, setSearch, statusFilter, setStatusFilter, loading, roleSession, onRequestOfficerLogin, onSwitchCitizen, onOpenTicket, onUpdated, onRefresh }) {
   const [actionError, setActionError] = useState("");
+  const [opsTab, setOpsTab] = useState("overview");
+  const [deptFilter, setDeptFilter] = useState("All");
   const isOfficer = roleSession?.role === "officer";
+  const incomingList = allComplaints.filter((item) => ["Received", "Reopened"].includes(item.status));
+  const priorityList = allComplaints.filter((item) => item.severity === "High" && item.status !== "Verified Resolved");
+  const resolutionList = allComplaints.filter((item) => item.status === "Marked Resolved");
   const pending = allComplaints.filter((item) => ["Received", "Under Review", "Reopened"].includes(item.status)).length;
-  const critical = allComplaints.filter((item) => item.severity === "High" && item.status !== "Verified Resolved").length;
+  const critical = priorityList.length;
   const assigned = allComplaints.filter((item) => item.status === "Assigned").length;
   const inProgress = allComplaints.filter((item) => item.status === "Work in Progress").length;
-  const awaitingVerification = allComplaints.filter((item) => item.status === "Marked Resolved").length;
+  const awaitingVerification = resolutionList.length;
   const verified = allComplaints.filter((item) => item.status === "Verified Resolved").length;
   const reopened = allComplaints.filter((item) => item.status === "Reopened").length;
   const statusOptions = ["All reports", "Received", "Under Review", "Assigned", "Work in Progress", "Marked Resolved", "Verified Resolved", "Reopened"];
+
+  const deptMatchedComplaints = deptFilter === "All"
+    ? complaints
+    : complaints.filter((item) => {
+        if ((item.assigned_department || "").toLowerCase().includes(deptFilter.toLowerCase())) return true;
+        const spec = OFFICER_DEPARTMENTS.find((d) => d.key === deptFilter);
+        return spec ? spec.categories.includes(item.category) : false;
+      });
 
   const advance = async (item) => {
     if (!isOfficer) {
@@ -1170,10 +1226,10 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
 
   return <div className="page-content ops-page">
     <div className="ops-title-row">
-      <div><div className="eyebrow"><span className="eyebrow-line" /> FIXLOOP · MUNICIPAL WORKSPACE</div><h1>City operations<span className="demo-chip">{isOfficer ? "OFFICER MODE" : "CITIZEN READ-ONLY"}</span></h1><p>A live view of community reports and the next action for every ticket.</p></div>
+      <div><div className="eyebrow"><span className="eyebrow-line" /> FIXLOOP · MUNICIPAL WORKSPACE</div><h1>Municipal Operations<span className="demo-chip">{isOfficer ? "MUNICIPAL OFFICER" : "CITIZEN READ-ONLY"}</span></h1><p>Dedicated municipal command view for intake, department assignment, field repair, and resolution tracking.</p></div>
       <div className="ops-header-actions">
         {isOfficer ? (
-          <button type="button" className="outline-button" onClick={onSwitchCitizen}>Switch to Citizen</button>
+          <button type="button" className="outline-button" onClick={onSwitchCitizen}><ArrowLeft size={16} /> Log out</button>
         ) : (
           <button type="button" className="primary-button" onClick={onRequestOfficerLogin}><ShieldCheck size={18} /> Officer sign-in</button>
         )}
@@ -1184,34 +1240,147 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
       <div className="ops-role-banner" role="status">
         <div>
           <strong>Viewing as Citizen (read-only)</strong>
-          <span>Municipal status transitions, department assignments, and completion evidence require Municipal Officer authorization.</span>
+          <span>Sign in as a Municipal Officer to unlock incoming triage, department/team assignment, repair evidence uploads, and status transitions.</span>
         </div>
         <button type="button" className="primary-button" onClick={onRequestOfficerLogin}>Sign in as Officer</button>
       </div>
     )}
     <div className="ops-metrics">
-      <MetricCard label="Total reports" value={allComplaints.length} note="Across all neighbourhoods" icon={FileCheck2} tone="green" />
-      <MetricCard label="Needs attention" value={pending} note="Received or under review" icon={Clock3} tone="amber" />
-      <MetricCard label="High priority" value={critical} note="High severity reports" icon={Siren} tone="red" />
+      <MetricCard label="Total complaints" value={allComplaints.length} note="All neighbourhoods" icon={FileCheck2} tone="green" />
+      <MetricCard label="Pending review" value={pending} note="Received or under review" icon={Clock3} tone="amber" />
+      <MetricCard label="Priority issues" value={critical} note="High severity unresolved" icon={Siren} tone="red" />
       <MetricCard label="Assigned" value={assigned} note="With a city team" icon={ShieldCheck} tone="violet" />
-      <MetricCard label="In progress" value={inProgress} note="Work underway" icon={Construction} tone="blue" />
-      <MetricCard label="Marked resolved" value={awaitingVerification} note="Awaiting resident check" icon={CheckCircle2} tone="green" />
-      <MetricCard label="Citizen verified" value={verified} note="Confirmed repairs" icon={Check} tone="green" />
-      <MetricCard label="Reopened" value={reopened} note="Still needs attention" icon={ArrowLeft} tone="amber" />
+      <MetricCard label="In progress" value={inProgress} note="Repair underway" icon={Construction} tone="blue" />
+      <MetricCard label="Awaiting check" value={awaitingVerification} note="Marked resolved" icon={CheckCircle2} tone="green" />
+      <MetricCard label="Verified fixed" value={verified} note="Confirmed by citizens" icon={Check} tone="green" />
+      <MetricCard label="Reopened" value={reopened} note="Returned by citizen" icon={ArrowLeft} tone="amber" />
     </div>
+
+    {isOfficer && (
+      <section className="ops-workspace-panels" aria-label="Municipal operations sections">
+        <div className="ops-tabs" role="tablist">
+          {[
+            { id: "overview", label: `All queue (${allComplaints.length})` },
+            { id: "incoming", label: `Incoming (${incomingList.length})` },
+            { id: "priority", label: `Priority (${priorityList.length})` },
+            { id: "departments", label: "Department assignments" },
+            { id: "map", label: "Area map" },
+            { id: "resolution", label: `Resolution tracking (${resolutionList.length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={opsTab === tab.id}
+              className={`ops-tab ${opsTab === tab.id ? "is-active" : ""}`}
+              onClick={() => setOpsTab(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {opsTab === "incoming" && (
+          <div className="ops-section-card">
+            <h3>Incoming complaints awaiting officer review</h3>
+            <div className="ops-mini-list">
+              {incomingList.length ? incomingList.map((item) => (
+                <div key={item.complaint_id} className="ops-mini-item">
+                  <div><strong>{item.complaint_id} · {item.category}</strong><small>{item.landmark} · {item.severity} priority</small></div>
+                  <div className="ops-mini-actions">
+                    <StatusPill status={item.status} />
+                    <button type="button" className="outline-button" onClick={() => onOpenTicket(item)}>Review &amp; Assign</button>
+                  </div>
+                </div>
+              )) : <p className="ops-empty-copy">No incoming complaints awaiting review.</p>}
+            </div>
+          </div>
+        )}
+
+        {opsTab === "priority" && (
+          <div className="ops-section-card">
+            <h3>Priority high-severity complaints</h3>
+            <div className="ops-mini-list">
+              {priorityList.length ? priorityList.map((item) => (
+                <div key={item.complaint_id} className="ops-mini-item">
+                  <div><strong>{item.complaint_id} · {item.category}</strong><small>{item.landmark} · {item.assigned_department || "Unassigned"}</small></div>
+                  <div className="ops-mini-actions">
+                    <StatusPill status={item.status} />
+                    <button type="button" className="primary-button" onClick={() => onOpenTicket(item)}>Open</button>
+                  </div>
+                </div>
+              )) : <p className="ops-empty-copy">No open high-priority issues.</p>}
+            </div>
+          </div>
+        )}
+
+        {opsTab === "departments" && (
+          <div className="ops-section-card">
+            <h3>Department assignments</h3>
+            <div className="ops-dept-grid">
+              {OFFICER_DEPARTMENTS.map((dept) => {
+                const count = allComplaints.filter((c) =>
+                  (c.assigned_department || "").toLowerCase().includes(dept.key.toLowerCase())
+                  || (!c.assigned_department && dept.categories.includes(c.category)),
+                ).length;
+                const active = deptFilter === dept.key;
+                return (
+                  <button
+                    key={dept.key}
+                    type="button"
+                    className={`ops-dept-card ${active ? "is-selected" : ""}`}
+                    onClick={() => setDeptFilter(active ? "All" : dept.key)}
+                  >
+                    <strong>{dept.label}</strong>
+                    <span>{dept.key}</span>
+                    <b>{count} reports</b>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {opsTab === "map" && (
+          <div className="ops-section-card">
+            <h3>Geographical distribution of complaints</h3>
+            <LeafletComplaintsMap complaints={allComplaints} region={region} loading={loading} onOpenTicket={onOpenTicket} />
+          </div>
+        )}
+
+        {opsTab === "resolution" && (
+          <div className="ops-section-card">
+            <h3>Resolution tracking (awaiting citizen verification)</h3>
+            <div className="ops-mini-list">
+              {resolutionList.length ? resolutionList.map((item) => (
+                <div key={item.complaint_id} className="ops-mini-item">
+                  <div><strong>{item.complaint_id} · {item.category}</strong><small>{item.landmark} · {item.progress_note || "Marked resolved by officer"}</small></div>
+                  <div className="ops-mini-actions">
+                    <StatusPill status={item.status} />
+                    <button type="button" className="outline-button" onClick={() => onOpenTicket(item)}>Inspect</button>
+                  </div>
+                </div>
+              )) : <p className="ops-empty-copy">No completed repairs awaiting citizen confirmation.</p>}
+            </div>
+          </div>
+        )}
+      </section>
+    )}
+
     <section className="ops-queue">
-      <div className="queue-heading"><div><h2>Issue queue</h2><p>Review reports and move each issue to its next allowed status.</p></div>      <div className="queue-live"><span className="live-pulse" /> CITY QUEUE</div></div>
+      <div className="queue-heading"><div><h2>Issue queue {deptFilter !== "All" ? `· ${deptFilter}` : ""}</h2><p>Review reports, assign departments &amp; teams, and move each issue through the lifecycle.</p></div>      <div className="queue-live"><span className="live-pulse" /> CITY QUEUE</div></div>
       {actionError && <div className="ops-action-error" role="alert"><CircleHelp size={18} />{actionError}<button onClick={() => setActionError("")}>Dismiss</button></div>}
       <div className="toolbar ops-toolbar">
         <label className="search-field"><Search size={20} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ID, issue or landmark" /></label>
         <label className="filter-field"><Filter size={18} /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>{statusOptions.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
+        {deptFilter !== "All" && <button type="button" className="outline-button" onClick={() => setDeptFilter("All")}>Clear department filter</button>}
       </div>
       <div className="report-table ops-table">
         <div className="table-head"><span>ISSUE / LOCATION</span><span>PRIORITY</span><span>STATUS</span><span>REPORTED</span><span>NEXT ACTION</span></div>
         {loading && <div className="table-message">Loading city reports…</div>}
-        {!loading && complaints.map((item) => <div className="table-row ops-row" key={item.complaint_id}>
+        {!loading && deptMatchedComplaints.map((item) => <div className="table-row ops-row" key={item.complaint_id}>
           <button type="button" className="ops-row-main" onClick={() => onOpenTicket(item)}>
-            <span className="table-issue"><span className="table-icon"><CategoryIcon name={item.category} /></span><span><strong>{item.category}</strong><small><MapPin size={15} />{item.landmark} · {item.complaint_id}</small></span></span>
+            <span className="table-issue"><span className="table-icon"><CategoryIcon name={item.category} /></span><span><strong>{item.category}</strong><small><MapPin size={15} />{item.landmark} · {item.complaint_id}{item.assigned_department ? ` · ${item.assigned_department}` : ""}</small></span></span>
             <span><span className={`priority-text priority-${item.severity.toLowerCase()}`}><i />{item.severity}</span></span>
             <span><StatusPill status={item.status} /></span>
             <span className="table-date">{formatDate(item.created_at, true)}</span>
@@ -1233,11 +1402,11 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
             )}
           </div>
         </div>)}
-        {!loading && complaints.length === 0 && <EmptyState title="No reports in this view" detail="Try another search or status filter." />}
+        {!loading && deptMatchedComplaints.length === 0 && <EmptyState title="No reports in this view" detail="Try another search, status, or department filter." />}
       </div>
-      <div className="queue-footer"><span>Showing {complaints.length} of {allComplaints.length} reports</span><span>Every status change is recorded in the activity timeline.</span></div>
+      <div className="queue-footer"><span>Showing {deptMatchedComplaints.length} of {allComplaints.length} reports</span><span>Every status change is recorded in the activity timeline.</span></div>
     </section>
-    <footer className="page-footer"><span>FixLoop City Operations <b>·</b> Demo workspace</span><span>For demonstration purposes only</span></footer>
+    <footer className="page-footer"><span>FixLoop Municipal Operations <b>·</b> Authenticated workspace</span><span>Citizen &amp; Officer roles enforced</span></footer>
   </div>;
 }
 
@@ -1253,6 +1422,13 @@ function OfficerLoginModal({ onClose, onSuccess }) {
   const [passcode, setPasscode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [authenticatedSession, setAuthenticatedSession] = useState(null);
+
+  useEffect(() => {
+    if (!authenticatedSession) return undefined;
+    const timer = window.setTimeout(() => onSuccess(authenticatedSession), 750);
+    return () => window.clearTimeout(timer);
+  }, [authenticatedSession, onSuccess]);
 
   const submitLogin = async (event) => {
     event.preventDefault();
@@ -1264,47 +1440,58 @@ function OfficerLoginModal({ onClose, onSuccess }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ role: "officer", passcode }),
       });
-      onSuccess(session);
+      setAuthenticatedSession(session);
     } catch (err) {
-      setError(err.message || "Invalid municipal officer passcode.");
+      setError(err.message || "Invalid officer passcode. Please try again.");
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+    <div className="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy && !authenticatedSession) onClose(); }}>
       <section className="officer-login-dialog" role="dialog" aria-modal="true" aria-labelledby="officer-login-title">
         <header className="dialog-header">
           <div className="dialog-brand"><ShieldCheck size={16} /><span>FIXLOOP · MUNICIPAL ACCESS</span></div>
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close officer sign-in" disabled={busy}><X size={18} /></button>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close officer sign-in" disabled={busy || Boolean(authenticatedSession)}><X size={18} /></button>
         </header>
         <div className="dialog-body">
-          <h2 id="officer-login-title">Sign in as Municipal Officer</h2>
-          <p className="dialog-intro">Authorized city officers can assign departments, record repair progress, upload completion evidence, and mark issues resolved.</p>
-          <form onSubmit={submitLogin} className="officer-login-form">
-            <label className="form-field">
-              <span>OFFICER PASSCODE</span>
-              <input
-                type="password"
-                value={passcode}
-                onChange={(e) => setPasscode(e.target.value)}
-                placeholder="Enter passcode (demo: fixloop-ops)"
-                autoFocus
-              />
-            </label>
-            <div className="officer-demo-hint">
-              <span>Demo passcode: <code>fixloop-ops</code></span>
-              <button type="button" className="text-link-button" onClick={() => setPasscode("fixloop-ops")}>Fill demo passcode</button>
+          {authenticatedSession ? (
+            <div className="officer-auth-success" role="status" aria-live="polite">
+              <span className="officer-success-badge"><CheckCircle2 size={20} /> Officer authenticated · Success</span>
+              <h2>Welcome to FixLoop Municipal Operations.</h2>
+              <p>Redirecting to Municipal Operations dashboard…</p>
+              <div className="app-splash__bar" aria-hidden="true"><span /></div>
             </div>
-            {error && <div className="dialog-error" role="alert"><CircleHelp size={18} />{error}</div>}
-            <div className="dialog-actions">
-              <button type="button" className="outline-button" onClick={onClose} disabled={busy}>Stay Citizen</button>
-              <button type="submit" className="primary-button" disabled={busy || !passcode.trim()}>
-                {busy ? "Verifying…" : "Sign in as Officer"}
-              </button>
-            </div>
-          </form>
+          ) : (
+            <>
+              <h2 id="officer-login-title">Sign in as Municipal Officer</h2>
+              <p className="dialog-intro">Authorized city officers can assign departments, dispatch teams, record repair progress, upload completion evidence, and mark issues resolved.</p>
+              <form onSubmit={submitLogin} className="officer-login-form">
+                <label className="form-field">
+                  <span>OFFICER PASSCODE</span>
+                  <input
+                    type="password"
+                    value={passcode}
+                    onChange={(e) => setPasscode(e.target.value)}
+                    placeholder="Enter passcode (demo: fixloop-ops)"
+                    autoFocus
+                  />
+                </label>
+                <div className="officer-demo-hint">
+                  <span>Demo passcode: <code>fixloop-ops</code></span>
+                  <button type="button" className="text-link-button" onClick={() => setPasscode("fixloop-ops")}>Fill demo passcode</button>
+                </div>
+                {error && <div className="dialog-error" role="alert"><CircleHelp size={18} />{error}</div>}
+                <div className="dialog-actions">
+                  <button type="button" className="outline-button" onClick={onClose} disabled={busy}>Stay Citizen</button>
+                  <button type="submit" className="primary-button" disabled={busy || !passcode.trim()}>
+                    {busy ? "Verifying…" : "Sign in as Officer"}
+                  </button>
+                </div>
+              </form>
+            </>
+          )}
         </div>
       </section>
     </div>
@@ -1734,6 +1921,7 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
   const [reopenNote, setReopenNote] = useState("");
   const [reopenPhoto, setReopenPhoto] = useState(null);
   const [assignedDept, setAssignedDept] = useState(complaint.assigned_department || "");
+  const [assignedTeam, setAssignedTeam] = useState(complaint.assigned_team || "");
   const [progressNote, setProgressNote] = useState(complaint.progress_note || "");
   const [completionPhoto, setCompletionPhoto] = useState(null);
   const [completionPreview, setCompletionPreview] = useState("");
@@ -1892,6 +2080,7 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
         data.append("new_status", nextStatus);
         data.append("actor", "Municipal Officer");
         if (assignedDept.trim()) data.append("assigned_department", assignedDept.trim());
+        if (assignedTeam.trim()) data.append("assigned_team", assignedTeam.trim());
         if (progressNote.trim()) data.append("progress_note", progressNote.trim());
         data.append("photo", completionPhoto);
         updated = await api(`/api/complaints/${encodeURIComponent(complaint.complaint_id)}/status`, {
@@ -1907,6 +2096,7 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
             new_status: nextStatus,
             actor: "Municipal Officer",
             assigned_department: assignedDept.trim() || null,
+            assigned_team: assignedTeam.trim() || null,
             progress_note: progressNote.trim() || null,
           }),
         });
@@ -1926,7 +2116,7 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
       <div className="drawer-content">
         <div className="ticket-category"><span className="ticket-category-icon"><CategoryIcon name={complaint.category} size={22} /></span><span><h2 id="ticket-heading">{complaint.category}</h2><p><MapPin size={16} /> {complaint.landmark || "Location not set"}</p></span></div>
         <StatusPill status={complaint.status} />
-        <div className="ticket-meta-grid"><div><span>PRIORITY</span><strong className={`priority-text priority-${complaint.severity.toLowerCase()}`}><i />{complaint.severity}</strong></div><div><span>REPORTED</span><strong>{formatDate(complaint.created_at)}</strong></div><div><span>LANGUAGE</span><strong>{LANGUAGES.find((item) => item.value === complaint.language)?.label || complaint.language}</strong></div><div><span>NEIGHBOURS</span><strong>{complaint.support_count || 1} supporting</strong></div>{complaint.assigned_department && <div><span>DEPARTMENT</span><strong>{complaint.assigned_department}</strong></div>}{complaint.progress_note && <div><span>REPAIR NOTE</span><strong>{complaint.progress_note}</strong></div>}</div>
+        <div className="ticket-meta-grid"><div><span>PRIORITY</span><strong className={`priority-text priority-${complaint.severity.toLowerCase()}`}><i />{complaint.severity}</strong></div><div><span>REPORTED</span><strong>{formatDate(complaint.created_at)}</strong></div><div><span>LANGUAGE</span><strong>{LANGUAGES.find((item) => item.value === complaint.language)?.label || complaint.language}</strong></div><div><span>NEIGHBOURS</span><strong>{complaint.support_count || 1} supporting</strong></div>{complaint.assigned_department && <div><span>DEPARTMENT</span><strong>{complaint.assigned_department}</strong></div>}{complaint.assigned_team && <div><span>TEAM</span><strong>{complaint.assigned_team}</strong></div>}{complaint.progress_note && <div><span>REPAIR NOTE</span><strong>{complaint.progress_note}</strong></div>}</div>
         {complaint.raw_transcript && <div className="transcript-quote"><span>THE ORIGINAL REPORT</span><p>“{complaint.raw_transcript}”</p></div>}
         {(complaint.photo_url || complaint.evidence?.some((item) => item.photo_url)) && <div className="evidence-preview"><span>PHOTO EVIDENCE</span><div className="evidence-thumbnails">{[complaint.photo_url, ...(complaint.evidence || []).map((item) => item.photo_url)].filter(Boolean).map((url, index) => <img key={`${url}-${index}`} src={mediaUrl(url)} alt={`Report evidence ${index + 1}`} />)}</div></div>}
         {Number.isFinite(complaint.latitude) && <a className="ticket-map-link" href={`https://www.openstreetmap.org/?mlat=${complaint.latitude}&mlon=${complaint.longitude}#map=17/${complaint.latitude}/${complaint.longitude}`} target="_blank" rel="noreferrer"><MapPin size={18} /><span><strong>View on OpenStreetMap</strong><small>{complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)}</small></span><ArrowRight size={14} /></a>}
@@ -1936,18 +2126,22 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
             <div><span>NEIGHBOURHOOD VOICE</span><h3>Public discussion</h3></div>
             <span className="discussion-count"><MessageCircle size={12} />{discussion?.comment_count || 0}</span>
           </div>
-          <p className="discussion-intro">Upvote to show support, or share how this issue affects your neighbourhood.</p>
-          <button
-            className={`discussion-upvote ${discussion?.has_upvoted ? "is-upvoted" : ""}`}
-            aria-pressed={Boolean(discussion?.has_upvoted)}
-            onClick={toggleUpvote}
-            disabled={!discussion || discussionBusy}
-          >
-            <ThumbsUp size={18} />
-            <span>{discussion?.has_upvoted ? "You support this issue" : "Add your voice"}</span>
-            <strong>{discussion?.upvote_count ?? "—"}</strong>
-          </button>
-          <small className="discussion-note">One upvote per browser. Comments are public and posted as “Neighbour”; avoid personal details.</small>
+          {!isOfficer && (
+            <>
+              <p className="discussion-intro">Upvote to show support, or share how this issue affects your neighbourhood.</p>
+              <button
+                className={`discussion-upvote ${discussion?.has_upvoted ? "is-upvoted" : ""}`}
+                aria-pressed={Boolean(discussion?.has_upvoted)}
+                onClick={toggleUpvote}
+                disabled={!discussion || discussionBusy}
+              >
+                <ThumbsUp size={18} />
+                <span>{discussion?.has_upvoted ? "You support this issue" : "Add your voice"}</span>
+                <strong>{discussion?.upvote_count ?? "—"}</strong>
+              </button>
+              <small className="discussion-note">One upvote per browser. Comments are public and posted as “Neighbour”; avoid personal details.</small>
+            </>
+          )}
           <form className="discussion-form" onSubmit={submitComment}>
             <label className="visually-hidden" htmlFor="public-comment">Add a public comment</label>
             <textarea
@@ -1979,7 +2173,7 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
           </div>
         </section>
 
-        {isCitizenVerify && <div className="verify-panel">
+        {!isOfficer && isCitizenVerify && <div className="verify-panel">
           {!reopenMode ? <>
             <span className="verify-eyebrow"><CheckCircle2 size={18} /> CITY TEAM MARKED THIS FIXED</span>
             <h3>Is the issue resolved?</h3>
@@ -2006,12 +2200,21 @@ function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, 
                 <span>ASSIGNED DEPARTMENT</span>
                 <select value={assignedDept} onChange={(e) => setAssignedDept(e.target.value)}>
                   <option value="">Select department (optional)</option>
-                  <option value="Road Surface & Asphalt Unit">Road Surface &amp; Asphalt Unit</option>
-                  <option value="Stormwater & Drainage Unit">Stormwater &amp; Drainage Unit</option>
-                  <option value="Sewerage & Safety Rapid Team">Sewerage &amp; Safety Rapid Team</option>
-                  <option value="Civil Works & Shoulder Crew">Civil Works &amp; Shoulder Crew</option>
-                  <option value="Electrical & Lighting Maintenance">Electrical &amp; Lighting Maintenance</option>
+                  <option value="Road Maintenance">Road Maintenance</option>
+                  <option value="Sanitation & Drainage">Sanitation &amp; Drainage</option>
+                  <option value="Water & Stormwater">Water &amp; Stormwater</option>
+                  <option value="Streetlight & Electricity">Streetlight &amp; Electricity</option>
+                  <option value="Drainage & Sewerage">Drainage &amp; Sewerage</option>
                 </select>
+              </label>
+              <label className="form-field">
+                <span>RESPONSIBLE TEAM</span>
+                <input
+                  value={assignedTeam}
+                  onChange={(e) => setAssignedTeam(e.target.value)}
+                  placeholder="e.g., Ward 14 Road Crew A"
+                  maxLength={120}
+                />
               </label>
               <label className="form-field">
                 <span>REPAIR PROGRESS NOTE</span>

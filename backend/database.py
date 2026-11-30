@@ -165,6 +165,7 @@ def init_db(db_path: str | Path | None = None, seed: bool = True) -> None:
                 photo_url TEXT NULL,
                 status TEXT NOT NULL,
                 assigned_department TEXT NULL,
+                assigned_team TEXT NULL,
                 progress_note TEXT NULL,
                 support_count INTEGER NOT NULL DEFAULT 1,
                 reopen_count INTEGER NOT NULL DEFAULT 0,
@@ -240,6 +241,10 @@ def init_db(db_path: str | Path | None = None, seed: bool = True) -> None:
         if "assigned_department" not in cols:
             conn.execute(
                 "ALTER TABLE complaints ADD COLUMN assigned_department TEXT NULL;"
+            )
+        if "assigned_team" not in cols:
+            conn.execute(
+                "ALTER TABLE complaints ADD COLUMN assigned_team TEXT NULL;"
             )
         if "progress_note" not in cols:
             conn.execute(
@@ -592,6 +597,7 @@ def _serialize_complaint(
         "photo_url": row["photo_url"],
         "status": status,
         "assigned_department": row["assigned_department"] if "assigned_department" in row.keys() else None,
+        "assigned_team": row["assigned_team"] if "assigned_team" in row.keys() else None,
         "progress_note": row["progress_note"] if "progress_note" in row.keys() else None,
         "support_count": int(row["support_count"]),
         "reopen_count": int(row["reopen_count"]),
@@ -828,6 +834,7 @@ def transition_complaint_status(
     new_status: str,
     actor: str = "Municipal Officer",
     assigned_department: str | None = None,
+    assigned_team: str | None = None,
     progress_note: str | None = None,
     completion_photo_url: str | None = None,
     db_path: str | Path | None = None,
@@ -866,6 +873,11 @@ def transition_complaint_status(
             if assigned_department and assigned_department.strip()
             else (row["assigned_department"] if "assigned_department" in row.keys() else None)
         )
+        next_team = (
+            assigned_team.strip()
+            if assigned_team and assigned_team.strip()
+            else (row["assigned_team"] if "assigned_team" in row.keys() else None)
+        )
         next_note = (
             progress_note.strip()
             if progress_note and progress_note.strip()
@@ -875,10 +887,10 @@ def transition_complaint_status(
         conn.execute(
             """
             UPDATE complaints
-            SET status = ?, assigned_department = ?, progress_note = ?, updated_at = ?
+            SET status = ?, assigned_department = ?, assigned_team = ?, progress_note = ?, updated_at = ?
             WHERE complaint_id = ?;
             """,
-            (new_status, next_dept, next_note, now, complaint_id),
+            (new_status, next_dept, next_team, next_note, now, complaint_id),
         )
         history_actor = f"{actor} ({next_dept})" if next_dept else actor
         conn.execute(

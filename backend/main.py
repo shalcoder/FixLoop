@@ -94,6 +94,7 @@ class StatusUpdateRequest(BaseModel):
     new_status: str
     actor: str = Field(default="Municipal Officer", min_length=1, max_length=120)
     assigned_department: str | None = Field(default=None, max_length=120)
+    assigned_team: str | None = Field(default=None, max_length=120)
     progress_note: str | None = Field(default=None, max_length=600)
 
 
@@ -421,7 +422,7 @@ async def auth_login_endpoint(payload: RoleLoginRequest) -> dict[str, Any]:
         if (payload.passcode or "").strip() != OFFICER_PASSCODE:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid municipal officer passcode.",
+                detail="Invalid officer passcode. Please try again.",
             )
         return {
             "role": "officer",
@@ -727,6 +728,11 @@ async def update_complaint_status_endpoint(
                 if form.get("assigned_department")
                 else None
             ),
+            "assigned_team": (
+                str(form.get("assigned_team")).strip()
+                if form.get("assigned_team")
+                else None
+            ),
             "progress_note": (
                 str(form.get("progress_note")).strip()
                 if form.get("progress_note")
@@ -744,6 +750,7 @@ async def update_complaint_status_endpoint(
         new_status=parsed.new_status,
         actor=parsed.actor,
         assigned_department=parsed.assigned_department,
+        assigned_team=parsed.assigned_team,
         progress_note=parsed.progress_note,
         completion_photo_url=completion_photo_url,
     )
