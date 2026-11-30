@@ -290,12 +290,12 @@ function App() {
 
         <div className="workspace-label">YOUR NEIGHBOURHOOD</div>
         <label className="region-switcher">
-          <span className="region-pin"><MapPin size={15} /></span>
+          <span className="region-pin"><MapPin size={18} /></span>
           <span className="region-copy"><strong>{selectedRegion.city}</strong><small>{selectedRegion.state}</small></span>
           <select aria-label="Select your region" value={region} onChange={(event) => changeRegion(event.target.value)}>
             {REGIONS.map((item) => <option key={item.value} value={item.value}>{item.value}</option>)}
           </select>
-          <ChevronDown size={15} className="muted-icon" />
+          <ChevronDown size={18} className="muted-icon" />
         </label>
 
         <nav className="primary-nav" aria-label="Main navigation">
@@ -311,14 +311,14 @@ function App() {
 
         <div className="sidebar-bottom">
           <button className="ops-switch" onClick={() => selectPage("operations")}>
-            <span className="ops-icon"><ShieldCheck size={17} /></span>
+            <span className="ops-icon"><ShieldCheck size={21} /></span>
             <span><strong>City operations</strong><small>Municipal workspace</small></span>
-            <ArrowRight size={15} />
+            <ArrowRight size={18} />
           </button>
           <div className="sidebar-profile">
             <div className="avatar">A</div>
             <div><strong>Neighbourhood resident</strong><small>{selectedRegion.city}, India</small></div>
-            <MoreHorizontal size={17} className="muted-icon" />
+            <MoreHorizontal size={20} className="muted-icon" />
           </div>
           <div className="sidebar-footer">A city that listens, moves.</div>
         </div>
@@ -339,18 +339,18 @@ function App() {
               <select aria-label="Select your region" value={region} onChange={(event) => changeRegion(event.target.value)}>
                 {REGIONS.map((item) => <option key={item.value} value={item.value}>{item.value}</option>)}
               </select>
-              <ChevronDown size={12} aria-hidden="true" />
+              <ChevronDown size={16} aria-hidden="true" />
             </label>
             <label className="language-control">
               <span className="language-globe">अ</span>
               <select aria-label="Report language" value={language} onChange={(event) => setLanguage(event.target.value)}>
                 {LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
               </select>
-              <ChevronDown size={13} />
+              <ChevronDown size={16} />
             </label>
             <div className="notification-wrap">
               <button className={`icon-button ${showNotifications ? "is-active" : ""}`} aria-label="Notifications" onClick={() => setShowNotifications((show) => !show)}>
-                <Bell size={18} />
+                <Bell size={22} />
                 {regionalComplaints.some((item) => item.status === "Marked Resolved") && <span className="notification-dot" />}
               </button>
               {showNotifications && <div className="notification-popover">
@@ -358,7 +358,7 @@ function App() {
                 <p>{regionalComplaints.some((item) => item.status === "Marked Resolved") ? "A repair is waiting for your confirmation." : "You’re all caught up on city updates."}</p>
                 {regionalComplaints.filter((item) => item.status === "Marked Resolved").slice(0, 2).map((item) => (
                   <button key={item.complaint_id} onClick={() => { setTicketOpen(item); setShowNotifications(false); }}>
-                    <CheckCircle2 size={15} /><span>{item.complaint_id} · confirm the repair</span>
+                    <CheckCircle2 size={18} /><span>{item.complaint_id} · confirm the repair</span>
                   </button>
                 ))}
               </div>}
@@ -368,7 +368,7 @@ function App() {
         </header>
 
         {loadError && <div className="global-error" role="alert">
-          <span><CircleHelp size={17} /> {loadError}</span>
+          <span><CircleHelp size={20} /> {loadError}</span>
           <button onClick={loadData}>Try again</button>
         </div>}
 
@@ -416,7 +416,7 @@ function App() {
       </main>
 
       <nav className="mobile-bottom-nav" aria-label="Mobile navigation">
-        <button className={page === "home" ? "active" : ""} onClick={() => selectPage("home")}><Compass size={18} /><span>Home</span></button>
+        <button className={page === "home" ? "active" : ""} onClick={() => selectPage("home")}><Compass size={20} /><span>Home</span></button>
         <button className={page === "reports" ? "active" : ""} onClick={() => selectPage("reports")}><FileCheck2 size={18} /><span>Reports</span></button>
         <button className={page === "community" ? "active" : ""} onClick={() => selectPage("community")}><MessageCircle size={18} /><span>Community</span></button>
         <button className={page === "map" ? "active" : ""} onClick={() => selectPage("map")}><MapPin size={18} /><span>Map</span></button>
@@ -461,7 +461,7 @@ function pageTitle(page) {
 
 function NavButton({ icon: Icon, label, active, count, onClick }) {
   return <button className={`nav-item ${active ? "active" : ""}`} onClick={onClick}>
-    <Icon size={17} strokeWidth={1.8} /><span>{label}</span>{count > 0 && <span className="nav-count">{count}</span>}
+    <Icon size={22} strokeWidth={1.8} /><span>{label}</span>{count > 0 && <span className="nav-count">{count}</span>}
   </button>;
 }
 
@@ -499,23 +499,23 @@ function HomePage({ complaints, region, health, loading, onReport, onOpenTicket,
         <h2>See something?<br /><em>Say something.</em></h2>
         <p>Tell us what’s happening on your street. Speak in the language you’re comfortable with.</p>
         <button className="primary-button hero-cta" onClick={() => onReport()}>
-          <Mic size={18} /> Report an issue <ArrowRight size={17} />
+          <Mic size={22} /> Report an issue <ArrowRight size={20} />
         </button>
-        <div className="hero-caption"><ShieldCheck size={14} /> Your report is shared with the right city team.</div>
+        <div className="hero-caption"><ShieldCheck size={17} /> Your report is shared with the right city team.</div>
       </div>
     </section>
 
     <section className="section-block categories-section">
       <div className="section-heading">
         <div><div className="eyebrow">A LITTLE HEADS-UP</div><h2>What did you spot?</h2></div>
-        <button className="text-button" onClick={() => onReport()}>View all concerns <ArrowRight size={15} /></button>
+        <button className="text-button" onClick={() => onReport()}>View all concerns <ArrowRight size={18} /></button>
       </div>
       <div className="category-grid">
         {CATEGORIES.map((item, index) => <button key={item.name} className="category-card" onClick={() => onReport(item.name)}>
-          <span className={`category-icon category-${item.color}`}><item.icon size={20} strokeWidth={1.8} /></span>
+          <span className={`category-icon category-${item.color}`}><item.icon size={28} strokeWidth={1.8} /></span>
           <span className="category-name">{item.name}</span>
           <span className="category-number">0{index + 1}</span>
-          <ArrowDownRight className="category-arrow" size={16} />
+          <ArrowDownRight className="category-arrow" size={18} />
         </button>)}
       </div>
     </section>
@@ -524,7 +524,7 @@ function HomePage({ complaints, region, health, loading, onReport, onOpenTicket,
       <div className="section-block recent-block">
         <div className="section-heading compact-heading">
           <div><div className="eyebrow">THE NEIGHBOURHOOD PULSE</div><h2>Recent reports</h2></div>
-          <button className="text-button" onClick={onViewReports}>See all <ArrowRight size={15} /></button>
+          <button className="text-button" onClick={onViewReports}>See all <ArrowRight size={18} /></button>
         </div>
         <div className="recent-list">
           {loading && <div className="list-placeholder">Finding what’s happening nearby…</div>}
@@ -533,7 +533,7 @@ function HomePage({ complaints, region, health, loading, onReport, onOpenTicket,
         </div>
       </div>
       <aside className="community-card">
-        <div className="community-top"><span className="community-icon"><Sparkles size={18} /></span><span className="community-kicker">SMALL ACTIONS, BIG CHANGE</span></div>
+        <div className="community-top"><span className="community-icon"><Sparkles size={22} /></span><span className="community-kicker">SMALL ACTIONS, BIG CHANGE</span></div>
         <div className="community-number">{loading ? "—" : String(complaints.length).padStart(2, "0")}</div>
         <p>reports are helping city teams see the full picture.</p>
         <div className="community-divider" />
@@ -543,14 +543,14 @@ function HomePage({ complaints, region, health, loading, onReport, onOpenTicket,
       </aside>
     </section>
 
-    <footer className="page-footer"><span>FixLoop <b>·</b> Better streets, built together</span><span>Designed for your neighbourhood <MapPin size={13} /></span></footer>
+    <footer className="page-footer"><span>FixLoop <b>·</b> Better streets, built together</span><span>Designed for your neighbourhood <MapPin size={16} /></span></footer>
   </div>;
 }
 
 function ReportRow({ item, onClick }) {
   return <button className="report-row" onClick={onClick}>
     <span className={`row-category-icon category-${CATEGORIES.find((c) => c.name === item.category)?.color || "orange"}`}><CategoryIcon name={item.category} size={17} /></span>
-    <span className="row-report-copy"><strong>{item.category}</strong><small><MapPin size={12} /> {item.landmark || "Location not set"}</small></span>
+    <span className="row-report-copy"><strong>{item.category}</strong><small><MapPin size={15} /> {item.landmark || "Location not set"}</small></span>
     <span className="row-report-meta"><StatusPill status={item.status} /><small>{formatDate(item.updated_at, true)}</small></span>
     <ArrowRight className="row-arrow" size={15} />
   </button>;
@@ -561,21 +561,21 @@ function ReportsPage({ complaints, allCount, search, setSearch, statusFilter, se
   return <div className="page-content inner-page">
     <div className="page-title-row">
       <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CITY, IN THE LOOP</div><h1>My reports<span className="title-count">{allCount}</span></h1><p>Every report has a story. Follow yours all the way through.</p></div>
-      <button className="primary-button" onClick={onReport}><Plus size={17} /> New report</button>
+      <button className="primary-button" onClick={onReport}><Plus size={20} /> New report</button>
     </div>
     <div className="toolbar">
-      <label className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search reports, places or IDs" /></label>
-      <label className="filter-field"><Filter size={15} /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>{filters.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
+      <label className="search-field"><Search size={20} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search reports, places or IDs" /></label>
+      <label className="filter-field"><Filter size={18} /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>{filters.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
       <button className="icon-button refresh-button" onClick={onRefresh} aria-label="Refresh reports"><Radio size={16} /></button>
     </div>
     <div className="report-table">
       <div className="table-head"><span>ISSUE</span><span>REPORT ID</span><span>STATUS</span><span>LAST UPDATED</span><span /></div>
       {loading && <div className="table-message">Loading your reports…</div>}
       {!loading && complaints.map((item) => <button className="table-row" key={item.complaint_id} onClick={() => onOpenTicket(item)}>
-        <span className="table-issue"><span className="table-icon"><CategoryIcon name={item.category} /></span><span><strong>{item.category}</strong><small><MapPin size={12} />{item.landmark || "Location not set"}</small></span></span>
-        <span className="table-id">{item.complaint_id}</span><span><StatusPill status={item.status} /></span><span className="table-date">{formatDate(item.updated_at, true)}</span><ArrowRight size={15} className="row-arrow" />
+        <span className="table-issue"><span className="table-icon"><CategoryIcon name={item.category} /></span><span><strong>{item.category}</strong><small><MapPin size={15} />{item.landmark || "Location not set"}</small></span></span>
+        <span className="table-id">{item.complaint_id}</span><span><StatusPill status={item.status} /></span><span className="table-date">{formatDate(item.updated_at, true)}</span><ArrowRight size={18} className="row-arrow" />
       </button>)}
-      {!loading && complaints.length === 0 && <EmptyState title={allCount ? "No reports match that search" : "Your first report starts here"} detail={allCount ? "Try a different issue, location or status." : "Tell us what’s happening on your street, and we’ll take it from there."} action={!allCount ? <button className="primary-button small-button" onClick={onReport}><Plus size={15} /> Report an issue</button> : null} />}
+      {!loading && complaints.length === 0 && <EmptyState title={allCount ? "No reports match that search" : "Your first report starts here"} detail={allCount ? "Try a different issue, location or status." : "Tell us what’s happening on your street, and we’ll take it from there."} action={!allCount ? <button className="primary-button small-button" onClick={onReport}><Plus size={18} /> Report an issue</button> : null} />}
     </div>
     <footer className="page-footer"><span>Showing {complaints.length} of {allCount} reports</span><span>Updates are shared as they happen</span></footer>
   </div>;
@@ -615,19 +615,19 @@ function CommunityPage({ region, onOpenTicket, onReport }) {
   return <div className="page-content inner-page community-page">
     <div className="page-title-row">
       <div><div className="eyebrow"><span className="eyebrow-line" /> NEIGHBOURHOOD VOICE</div><h1>Community</h1><p>See what neighbours are raising and add your support.</p></div>
-      <button className="primary-button" onClick={onReport}><Plus size={16} /> Report an issue</button>
+      <button className="primary-button" onClick={onReport}><Plus size={20} /> Report an issue</button>
     </div>
     <section className="community-intro-banner">
-      <span className="community-banner-icon"><MessageCircle size={20} /></span>
+      <span className="community-banner-icon"><MessageCircle size={24} /></span>
       <div><strong>{regionalReports.length} reports · {totalUpvotes} neighbour upvotes</strong><small>Public support helps city teams understand where attention is needed.</small></div>
       <button className="icon-button" onClick={loadCommunity} aria-label="Refresh community reports" disabled={loading}><Radio size={16} /></button>
     </section>
-    {error && <div className="global-error community-load-error" role="alert"><span><CircleHelp size={16} />{error}</span><button onClick={loadCommunity}>Try again</button></div>}
+    {error && <div className="global-error community-load-error" role="alert"><span><CircleHelp size={20} />{error}</span><button onClick={loadCommunity}>Try again</button></div>}
     {loading && <div className="community-feed-loading">Loading community reports…</div>}
     {!loading && !error && regionalReports.length === 0 && <EmptyState
       title={`No community reports in ${region.city} yet`}
       detail="Be the first to report an issue and invite neighbours to join the conversation."
-      action={<button className="primary-button small-button" onClick={onReport}><Plus size={15} /> Report an issue</button>}
+      action={<button className="primary-button small-button" onClick={onReport}><Plus size={18} /> Report an issue</button>}
     />}
     {!loading && regionalReports.length > 0 && <div className="community-feed">
       {regionalReports.map((report) => <CommunityReportCard
@@ -672,13 +672,13 @@ function CommunityReportCard({ report, voterId, onVote, onOpenDiscussion }) {
       <div><span className="community-issue-id">{report.complaint_id} · {formatDate(report.created_at, true)}</span><h2>{report.category}</h2></div>
       <StatusPill status={report.status} />
     </div>
-    <p className="community-issue-location"><MapPin size={13} />{report.landmark || "Location not set"}</p>
+    <p className="community-issue-location"><MapPin size={16} />{report.landmark || "Location not set"}</p>
     <div className="community-issue-actions">
       <button className={`community-vote-button ${report.has_upvoted ? "is-upvoted" : ""}`} onClick={toggleVote} aria-pressed={report.has_upvoted} disabled={busy}>
-        <ThumbsUp size={15} />{report.has_upvoted ? "Supported" : "Support issue"}<strong>{report.upvote_count}</strong>
+        <ThumbsUp size={18} />{report.has_upvoted ? "Supported" : "Support issue"}<strong>{report.upvote_count}</strong>
       </button>
       <button className="community-discuss-button" onClick={onOpenDiscussion}>
-        <MessageCircle size={15} />{report.comment_count ? "Join discussion" : "Start discussion"}<strong>{report.comment_count}</strong>
+        <MessageCircle size={18} />{report.comment_count ? "Join discussion" : "Start discussion"}<strong>{report.comment_count}</strong>
       </button>
     </div>
     {error && <p className="community-vote-error" role="alert">{error}</p>}
@@ -706,7 +706,7 @@ function MapPage({ complaints, region, loading, onOpenTicket }) {
         <div className="map-water water-one" /><div className="map-water water-two" />
         <div className="map-park park-one">{region.areas[0].toUpperCase()}</div><div className="map-park park-two">{region.areas[1].toUpperCase()}</div>
         {located.slice(0, 6).map((item, index) => <button key={item.complaint_id} className={`map-pin pin-${index + 1}`} onClick={() => onOpenTicket(item)} title={`${item.category} · ${item.landmark}`}>
-          <span><CategoryIcon name={item.category} size={14} /></span><i />
+          <span><CategoryIcon name={item.category} size={17} /></span><i />
         </button>)}
         {!located.length && !loading && <div className="map-empty">No report locations in {region.city} yet</div>}
         <div className="map-scale"><span /><small>1 km</small></div>
@@ -714,13 +714,13 @@ function MapPage({ complaints, region, loading, onOpenTicket }) {
         <div className="map-label map-label-a">{region.areas[0].toUpperCase()}</div><div className="map-label map-label-b">{region.areas[1].toUpperCase()}</div><div className="map-label map-label-c">{region.areas[2]?.toUpperCase() || region.city.toUpperCase()}</div>
       </div>
       <aside className="map-aside">
-        <div className="map-aside-heading"><span>{region.city.toUpperCase()} SNAPSHOT</span><Compass size={17} /></div>
+        <div className="map-aside-heading"><span>{region.city.toUpperCase()} SNAPSHOT</span><Compass size={20} /></div>
         <h2>{loading ? "…" : located.length}<small> reported locations</small></h2>
         <p>Issues with a location pin are plotted on the neighbourhood view.</p>
         <div className="map-aside-divider" />
         <div className="map-issue-list">
           {located.slice(0, 4).map((item) => <button key={item.complaint_id} onClick={() => onOpenTicket(item)}>
-            <span className="map-list-icon"><CategoryIcon name={item.category} size={15} /></span><span><strong>{item.landmark}</strong><small>{item.category} · {item.complaint_id}</small></span><ArrowRight size={14} />
+            <span className="map-list-icon"><CategoryIcon name={item.category} size={18} /></span><span><strong>{item.landmark}</strong><small>{item.category} · {item.complaint_id}</small></span><ArrowRight size={14} />
           </button>)}
         </div>
         <p className="map-disclaimer">Illustrative {region.city} view · pins use report coordinates in this region.</p>
@@ -760,7 +760,7 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
   return <div className="page-content ops-page">
     <div className="ops-title-row">
       <div><div className="eyebrow"><span className="eyebrow-line" /> FIXLOOP · MUNICIPAL WORKSPACE</div><h1>City operations<span className="demo-chip">DEMO DATA</span></h1><p>A live view of community reports and the next action for every ticket.</p></div>
-      <button className="outline-button" onClick={onRefresh}><Radio size={15} /> Refresh queue</button>
+      <button className="outline-button" onClick={onRefresh}><Radio size={18} /> Refresh queue</button>
     </div>
     <div className="ops-metrics">
       <MetricCard label="Total reports" value={allComplaints.length} note="Across all neighbourhoods" icon={FileCheck2} tone="green" />
@@ -774,16 +774,16 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
     </div>
     <section className="ops-queue">
       <div className="queue-heading"><div><h2>Issue queue</h2><p>Review reports and move each issue to its next allowed status.</p></div>      <div className="queue-live"><span className="live-pulse" /> CITY QUEUE</div></div>
-      {actionError && <div className="ops-action-error" role="alert"><CircleHelp size={15} />{actionError}<button onClick={() => setActionError("")}>Dismiss</button></div>}
+      {actionError && <div className="ops-action-error" role="alert"><CircleHelp size={18} />{actionError}<button onClick={() => setActionError("")}>Dismiss</button></div>}
       <div className="toolbar ops-toolbar">
-        <label className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ID, issue or landmark" /></label>
-        <label className="filter-field"><Filter size={15} /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>{statusOptions.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
+        <label className="search-field"><Search size={20} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search ID, issue or landmark" /></label>
+        <label className="filter-field"><Filter size={18} /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>{statusOptions.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
       </div>
       <div className="report-table ops-table">
         <div className="table-head"><span>ISSUE / LOCATION</span><span>PRIORITY</span><span>STATUS</span><span>REPORTED</span><span>NEXT ACTION</span></div>
         {loading && <div className="table-message">Loading city reports…</div>}
         {!loading && complaints.map((item) => <button className="table-row ops-row" key={item.complaint_id} onClick={() => onOpenTicket(item)}>
-          <span className="table-issue"><span className="table-icon"><CategoryIcon name={item.category} /></span><span><strong>{item.category}</strong><small><MapPin size={12} />{item.landmark} · {item.complaint_id}</small></span></span>
+          <span className="table-issue"><span className="table-icon"><CategoryIcon name={item.category} /></span><span><strong>{item.category}</strong><small><MapPin size={15} />{item.landmark} · {item.complaint_id}</small></span></span>
           <span><span className={`priority-text priority-${item.severity.toLowerCase()}`}><i />{item.severity}</span></span>
           <span><StatusPill status={item.status} /></span>
           <span className="table-date">{formatDate(item.created_at, true)}</span>
@@ -800,11 +800,11 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
 }
 
 function MetricCard({ label, value, note, icon: Icon, tone }) {
-  return <div className="metric-card"><span className={`metric-icon metric-${tone}`}><Icon size={17} /></span><span className="metric-label">{label}</span><strong>{value}</strong><small>{note}</small></div>;
+  return <div className="metric-card"><span className={`metric-icon metric-${tone}`}><Icon size={22} /></span><span className="metric-label">{label}</span><strong>{value}</strong><small>{note}</small></div>;
 }
 
 function EmptyState({ title, detail, action }) {
-  return <div className="empty-state"><span className="empty-mark"><MapPin size={19} /></span><strong>{title}</strong><p>{detail}</p>{action}</div>;
+  return <div className="empty-state"><span className="empty-mark"><MapPin size={24} /></span><strong>{title}</strong><p>{detail}</p>{action}</div>;
 }
 
 function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) {
@@ -1074,9 +1074,9 @@ function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) 
             <div className="voice-substate">{listening ? "Your words will appear in the box below" : "You can edit your words before sending"}</div>
             <div className="voice-wave" aria-hidden="true">{Array.from({ length: 31 }, (_, index) => <i key={index} style={{ "--wave-height": `${10 + ((index * 17) % 25)}px`, "--wave-delay": `${(index % 7) * 0.08}s` }} />)}</div>
           </div>
-          <div className="field-label-row"><label htmlFor="report-transcript">YOUR REPORT</label><label className="field-language"><span>IN</span><select value={language} onChange={(event) => setLanguage(event.target.value)}>{LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><ChevronDown size={12} /></label></div>
+          <div className="field-label-row"><label htmlFor="report-transcript">YOUR REPORT</label><label className="field-language"><span>IN</span><select value={language} onChange={(event) => setLanguage(event.target.value)}>{LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><ChevronDown size={16} /></label></div>
           <textarea id="report-transcript" className="transcript-input" value={reportText} onChange={(event) => { setTranscript(event.target.value); setLiveTranscript(""); setSpeechConfidence(1); }} placeholder="For example: There’s a large pothole near the school entrance…" maxLength={2000} />
-          <div className="transcript-footer"><span><ShieldCheck size={13} /> Only the transcript is sent with your report.</span><span>{reportText.length}/2000</span></div>
+          <div className="transcript-footer"><span><ShieldCheck size={15} /> Only the transcript is sent with your report.</span><span>{reportText.length}/2000</span></div>
           <div className="capture-location-row">
             <button className={`location-button ${location ? "location-set" : ""}`} onClick={captureLocation}><LocateFixed size={16} />{location ? "Location added" : "Add my location"}</button>
             <span>or enter coordinates</span>
@@ -1113,7 +1113,7 @@ function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) 
           </div>
           {photo && <div className="photo-chip"><img src={photoPreview} alt="" /><span><CheckCircle2 size={14} />{photo.name}</span><button onClick={removePhoto} aria-label="Remove photo"><X size={14} /></button></div>}
         </>}
-        {error && <div className="dialog-error" role="alert"><CircleHelp size={15} />{error}</div>}
+        {error && <div className="dialog-error" role="alert"><CircleHelp size={18} />{error}</div>}
         <div className="dialog-actions">
           {phase === "capture" ? <button className="primary-button full-button" onClick={analyzeReport} disabled={busy}>
             {busy ? <span className="button-spinner" /> : <Sparkles size={16} />}{busy ? "Understanding your report…" : "Review report"}<ArrowRight size={16} />
@@ -1124,7 +1124,7 @@ function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) 
             </button>
           </>}
         </div>
-        <div className="dialog-footnote"><ShieldCheck size={13} /> Your report is shared with city teams. Please don’t include personal or sensitive information.</div>
+        <div className="dialog-footnote"><ShieldCheck size={15} /> Your report is shared with city teams. Please don’t include personal or sensitive information.</div>
       </div>
     </section>
   </div>;
@@ -1271,12 +1271,12 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
     <aside className="ticket-drawer" role="dialog" aria-modal="true" aria-labelledby="ticket-heading">
       <header className="drawer-header"><div><span className="drawer-kicker">REPORT DETAILS</span><strong>{complaint.complaint_id}</strong></div><button className="icon-button" aria-label="Close report details" onClick={onClose}><X size={18} /></button></header>
       <div className="drawer-content">
-        <div className="ticket-category"><span className="ticket-category-icon"><CategoryIcon name={complaint.category} size={22} /></span><span><h2 id="ticket-heading">{complaint.category}</h2><p><MapPin size={13} /> {complaint.landmark || "Location not set"}</p></span></div>
+        <div className="ticket-category"><span className="ticket-category-icon"><CategoryIcon name={complaint.category} size={22} /></span><span><h2 id="ticket-heading">{complaint.category}</h2><p><MapPin size={16} /> {complaint.landmark || "Location not set"}</p></span></div>
         <StatusPill status={complaint.status} />
         <div className="ticket-meta-grid"><div><span>PRIORITY</span><strong className={`priority-text priority-${complaint.severity.toLowerCase()}`}><i />{complaint.severity}</strong></div><div><span>REPORTED</span><strong>{formatDate(complaint.created_at)}</strong></div><div><span>LANGUAGE</span><strong>{LANGUAGES.find((item) => item.value === complaint.language)?.label || complaint.language}</strong></div><div><span>NEIGHBOURS</span><strong>{complaint.support_count || 1} supporting</strong></div></div>
         {complaint.raw_transcript && <div className="transcript-quote"><span>THE ORIGINAL REPORT</span><p>“{complaint.raw_transcript}”</p></div>}
         {(complaint.photo_url || complaint.evidence?.some((item) => item.photo_url)) && <div className="evidence-preview"><span>PHOTO EVIDENCE</span><div className="evidence-thumbnails">{[complaint.photo_url, ...(complaint.evidence || []).map((item) => item.photo_url)].filter(Boolean).map((url, index) => <img key={`${url}-${index}`} src={mediaUrl(url)} alt={`Report evidence ${index + 1}`} />)}</div></div>}
-        {Number.isFinite(complaint.latitude) && <a className="ticket-map-link" href={`https://www.openstreetmap.org/?mlat=${complaint.latitude}&mlon=${complaint.longitude}#map=17/${complaint.latitude}/${complaint.longitude}`} target="_blank" rel="noreferrer"><MapPin size={15} /><span><strong>View on OpenStreetMap</strong><small>{complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)}</small></span><ArrowRight size={14} /></a>}
+        {Number.isFinite(complaint.latitude) && <a className="ticket-map-link" href={`https://www.openstreetmap.org/?mlat=${complaint.latitude}&mlon=${complaint.longitude}#map=17/${complaint.latitude}/${complaint.longitude}`} target="_blank" rel="noreferrer"><MapPin size={18} /><span><strong>View on OpenStreetMap</strong><small>{complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)}</small></span><ArrowRight size={14} /></a>}
 
         <section className="public-discussion" aria-label="Public discussion">
           <div className="discussion-heading">
@@ -1290,7 +1290,7 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
             onClick={toggleUpvote}
             disabled={!discussion || discussionBusy}
           >
-            <ThumbsUp size={15} />
+            <ThumbsUp size={18} />
             <span>{discussion?.has_upvoted ? "You support this issue" : "Add your voice"}</span>
             <strong>{discussion?.upvote_count ?? "—"}</strong>
           </button>
@@ -1328,7 +1328,7 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
 
         {isCitizenVerify && <div className="verify-panel">
           {!reopenMode ? <>
-            <span className="verify-eyebrow"><CheckCircle2 size={15} /> CITY TEAM MARKED THIS FIXED</span>
+            <span className="verify-eyebrow"><CheckCircle2 size={18} /> CITY TEAM MARKED THIS FIXED</span>
             <h3>Is the issue resolved?</h3>
             <p>Your confirmation is what closes the loop. If it’s still there, reopen the report and let the team know.</p>
             <button className="confirm-button" onClick={() => verify(true)} disabled={busy}>{busy ? "Saving…" : <><Check size={16} /> Yes, it’s fixed</>}</button>
@@ -1347,7 +1347,7 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
         {!isCitizenVerify && complaint.allowed_next_statuses?.length > 0 && <div className="operator-action">
           <span className="verify-eyebrow"><ShieldCheck size={15} /> CITY TEAM ACTION</span>
           <p>Move this report to its next workflow step.</p>
-          <button className="primary-button full-button" onClick={advanceStatus} disabled={busy}>{busy ? "Updating…" : <>Move to {complaint.allowed_next_statuses[0]} <ArrowRight size={15} /></>}</button>
+          <button className="primary-button full-button" onClick={advanceStatus} disabled={busy}>{busy ? "Updating…" : <>Move to {complaint.allowed_next_statuses[0]} <ArrowRight size={18} /></>}</button>
         </div>}
         {complaint.status === "Verified Resolved" && <div className="verified-note"><CheckCircle2 size={16} /><span><strong>Confirmed by a resident</strong><small>The city team marked this resolved and the citizen confirmed the repair.</small></span></div>}
         {complaint.status === "Marked Resolved" && <div className="verified-note waiting-note"><Clock3 size={16} /><span><strong>Waiting for resident confirmation</strong><small>This repair is not closed until a resident verifies it.</small></span></div>}
@@ -1361,9 +1361,9 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
             {(!complaint.status_history || !complaint.status_history.length) && <p className="timeline-empty">No activity updates yet.</p>}
           </div>
         </div>
-        {error && <div className="dialog-error drawer-error" role="alert"><CircleHelp size={15} />{error}</div>}
+        {error && <div className="dialog-error drawer-error" role="alert"><CircleHelp size={18} />{error}</div>}
       </div>
-      <footer className="drawer-footer"><ShieldCheck size={14} /> All updates are recorded in the activity log.</footer>
+      <footer className="drawer-footer"><ShieldCheck size={17} /> All updates are recorded in the activity log.</footer>
     </aside>
   </div>;
 }
