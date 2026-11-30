@@ -1,9 +1,9 @@
 services:
   - type: web
-    name: fixloop
+    name: fixloop-backend
     runtime: docker
-    dockerfilePath: ./deploy/Dockerfile.combined
-    dockerContext: .
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
     plan: free
     healthCheckPath: /api/health
     envVars:

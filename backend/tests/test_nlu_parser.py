@@ -118,6 +118,20 @@ def test_hinglish_and_hindi_extraction() -> None:
     assert hindi_res["extracted"]["landmark"] == "मेट्रो स्टेशन"
 
 
+def test_hindi_and_hinglish_colloquial_tuning() -> None:
+    cases = [
+        ("Main chowk ke pass batti gul hai, raat ko bilkul andhera", "Streetlight", "Medium", "Main Chowk"),
+        ("Mandir ke bahar naali jaam hai aur bahut paani bhar gaya", "Waterlogging", "High", "Mandir"),
+        ("Hospital ke samne gutter ka dhakkan khula hai", "Open Manhole", "High", "Hospital"),
+        ("गांधी चौक के पास खंभा खराब है लाइट नहीं जल रही", "Streetlight", "Medium", "गांधी चौक"),
+    ]
+    for transcript, expected_cat, expected_sev, expected_lm in cases:
+        res = parse_voice_report(transcript=transcript, language="auto", confidence=0.9)
+        assert res["extracted"]["category"] == expected_cat
+        assert res["extracted"]["severity"] == expected_sev
+        assert res["extracted"]["landmark"] == expected_lm
+
+
 def test_english_and_fuzzy_stt_recovery() -> None:
     eng = parse_voice_report(
         transcript="There is a deep pothol near the hospital entrance",
@@ -202,3 +216,44 @@ def test_status_query_hinglish_and_tanglish() -> None:
     assert q_tanglish["needs_verification"] is False
     assert "Received" in q_tanglish["tts_reply"]
     assert detect_language("hello world", "auto") == "en-IN"
+
+
+def test_marathi_kannada_telugu_gujarati_classification_and_nlu() -> None:
+    cases = [
+        ("इथे शाळेजवळ रस्त्यावर मोठा खड्डा आहे", "mr-IN", "mr-IN", "Pothole", "High"),
+        ("bus stop samor rastyavar paani sachla aahe", "minglish", "mr-IN", "Waterlogging", "Medium"),
+        ("ಇಲ್ಲಿ ಬಸ್ ನಿಲ್ದಾಣ ಹತ್ತಿರ ದೊಡ್ಡ ಗುಂಡಿ ಇದೆ", "kn-IN", "kn-IN", "Pothole", "High"),
+        ("metro station hatthira beedhi deepa uriyuttilla", "kanglish", "kn-IN", "Streetlight", "Medium"),
+        ("ఇక్కడ స్కూల్ గేట్ దగ్గర నీళ్ళు నిలిచాయి", "te-IN", "te-IN", "Waterlogging", "High"),
+        ("bus stop daggara manhole terichi undi", "tenglish", "te-IN", "Open Manhole", "High"),
+        ("અહીં બસ સ્ટોપ પાસે સ્ટ્રીટ લાઇટ બંધ છે", "gu-IN", "gu-IN", "Streetlight", "Medium"),
+        ("school gate pase moto khado chhe", "gujlish", "gu-IN", "Pothole", "High"),
+    ]
+    for transcript, exp_lang, exp_tts, exp_cat, exp_sev in cases:
+        res = parse_voice_report(transcript=transcript, language="auto", confidence=0.92)
+        assert res["language"] == exp_lang
+        assert res["tts_lang"] == exp_tts
+        assert res["extracted"]["category"] == exp_cat
+        assert res["extracted"]["severity"] == exp_sev
+        assert res["extracted"]["landmark"] is not None
+        assert res["tts_speak_text"]
+
+
+def test_hindi_vs_marathi_devanagari_disambiguation() -> None:
+    hi = parse_voice_report(transcript="यहाँ स्कूल गेट के पास एक बड़ा गड्ढा है", language="auto")
+    mr = parse_voice_report(transcript="इथे शाळेजवळ रस्त्यावर मोठा खड्डा आहे", language="auto")
+    assert hi["language"] == "hi-IN"
+    assert mr["language"] == "mr-IN"
+
+
+def test_offline_ml_model_loaded_and_predicts() -> None:
+    from ml_classifier import is_ml_model_loaded, predict_hazard_ml, predict_language_ml
+
+    assert is_ml_model_loaded() is True
+    lang, prob = predict_language_ml("ఇక్కడ రోడ్డుపై పెద్ద గుంత ఉంది")
+    assert lang == "te-IN"
+    assert prob > 0.45
+
+    hazard = predict_hazard_ml("Yahan school gate ke paas ek bada pothole hai")
+    assert hazard["category"] == "Pothole"
+    assert hazard["severity"] == "High"

@@ -256,3 +256,86 @@ def test_negative_guards_and_error_codes(client: TestClient) -> None:
 
     # Missing upload returns 404 safely
     assert client.get("/uploads/nonexistent.png").status_code == 404
+
+
+def test_sarvam_zero_key_fallback_and_cloud_hooks(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Zero-key mode returns graceful fallback markers instead of 500
+    tr_zero = client.post(
+        "/api/voice/transcribe",
+        data={"language": "auto"},
+        files={"audio": ("clip.webm", b"RIFFfakeaudio", "audio/webm")},
+    )
+    assert tr_zero.status_code == 200
+    assert tr_zero.json()["available"] is False
+    assert tr_zero.json()["fallback"] == "web_speech"
+
+    sp_zero = client.post(
+        "/api/voice/speak",
+        json={"text": "Hello", "language": "kn-IN"},
+    )
+    assert sp_zero.status_code == 200
+    assert sp_zero.json()["available"] is False
+    assert sp_zero.json()["fallback"] == "browser_tts"
+
+    # Mocked cloud providers when keys are set
+    monkeypatch.setenv("GEMINI_API_KEY", "test-gemini-key")
+    monkeypatch.setenv("SARVAM_API_KEY", "test-sarvam-key")
+
+    import main as main_mod
+    import nlu_parser as nlu_mod
+
+    monkeypatch.setattr(
+        nlu_mod,
+        "gemini_parse_voice",
+        lambda **_kw: {
+            "language": "mr-IN",
+            "category": "Open Manhole",
+            "severity": "High",
+            "landmark": "Dadar Station",
+        },
+    )
+    parsed = client.post(
+        "/api/voice/parse",
+        json={"transcript": "Unclear phrasing near station", "language": "auto", "confidence": 0.9},
+    )
+    assert parsed.status_code == 200
+    body = parsed.json()
+    assert body["language"] == "mr-IN"
+    assert body["extracted"]["category"] == "Open Manhole"
+    assert body["extracted"]["landmark"] == "Dadar Station"
+
+    monkeypatch.setattr(
+        main_mod,
+        "sarvam_transcribe_audio",
+        lambda **_kw: {
+            "transcript": "ఇక్కడ రోడ్డుపై పెద్ద గుంత ఉంది",
+            "language_code": "te-IN",
+            "confidence": 0.94,
+            "provider": "sarvam-saaras",
+        },
+    )
+    tr_ok = client.post(
+        "/api/voice/transcribe",
+        data={"language": "te-IN"},
+        files={"audio": ("clip.webm", b"RIFFfakeaudio", "audio/webm")},
+    )
+    assert tr_ok.status_code == 200
+    assert tr_ok.json()["available"] is True
+    assert tr_ok.json()["provider"] == "sarvam-saaras"
+
+    monkeypatch.setattr(
+        main_mod,
+        "sarvam_synthesize_speech",
+        lambda **_kw: {
+            "audio_base64": "UklGRg==",
+            "mime_type": "audio/wav",
+            "target_language_code": "te-IN",
+            "provider": "sarvam-bulbul",
+        },
+    )
+    sp_ok = client.post("/api/voice/speak", json={"text": "నమస్కారం", "language": "te-IN"})
+    assert sp_ok.status_code == 200
+    assert sp_ok.json()["available"] is True
+    assert sp_ok.json()["provider"] == "sarvam-bulbul"

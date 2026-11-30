@@ -24,9 +24,17 @@ VALID_SEVERITIES: tuple[str, ...] = ("High", "Medium", "Low")
 VALID_LANGUAGES: tuple[str, ...] = (
     "hi-IN",
     "ta-IN",
+    "mr-IN",
+    "kn-IN",
+    "te-IN",
+    "gu-IN",
     "en-IN",
     "hinglish",
     "tanglish",
+    "minglish",
+    "kanglish",
+    "tenglish",
+    "gujlish",
 )
 
 VALID_STATUSES: tuple[str, ...] = (

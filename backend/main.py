@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Query, Request, UploadFile, status
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, ValidationError
 
+from ai_providers import sarvam_synthesize_speech, sarvam_transcribe_audio
 from database import (
     VALID_CATEGORIES,
     VALID_LANGUAGES,
@@ -26,9 +29,11 @@ from database import (
     transition_complaint_status,
     verify_complaint,
 )
+from languages import LANGUAGE_TO_BASE
 from nlu_parser import (
     detect_language,
     find_nearby_complaints,
+    format_nearby_prompt,
     get_engine_status,
     normalize_language_hint,
     parse_status_query,
@@ -58,6 +63,13 @@ class StatusQueryRequest(BaseModel):
     complaint_id: str | None = Field(default=None)
 
 
+class SpeakRequest(BaseModel):
+    """Request payload for optional Sarvam Bulbul TTS audio synthesis."""
+
+    text: str = Field(..., min_length=1, max_length=500)
+    language: str = Field(default="en-IN")
+
+
 class ComplaintCreateJson(BaseModel):
     """JSON schema for creating or merging a road-damage complaint."""
 
@@ -85,6 +97,27 @@ class VerifyComplaintJson(BaseModel):
     reopen_note: str | None = Field(default=None, max_length=1000)
 
 
+def _load_local_env() -> None:
+    """Load root .env into os.environ for local uvicorn runs without overriding real env vars."""
+    if "pytest" in sys.modules or os.getenv("PYTEST_CURRENT_TEST"):
+        return
+    env_file = Path(__file__).resolve().parent.parent / ".env"
+    if not env_file.is_file():
+        return
+    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and value:
+            os.environ.setdefault(key, value)
+
+
+_load_local_env()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Initialize SQLite schema and pre-seed 6 multilingual reports on startup."""
@@ -96,9 +129,9 @@ app = FastAPI(
     title="FixLoop Civic Road-Repair API",
     version="1.0.0",
     description=(
-        "Multilingual, voice-first civic road-repair backend supporting Hindi, Tamil, "
-        "Indian English, Hinglish, and Tanglish with 50m Haversine deduplication and "
-        "mandatory citizen verification."
+        "Multilingual, voice-first civic road-repair backend supporting Hindi, Tamil, Marathi, "
+        "Kannada, Telugu, Gujarati, Indian English, and code-switched variants with 50m "
+        "Haversine deduplication and mandatory citizen verification."
     ),
     docs_url="/api/docs",
     redoc_url="/api/redoc",
@@ -310,6 +343,7 @@ async def health_check() -> dict[str, Any]:
         "service": "fixloop-backend",
         "mode": "simulated_municipal_demo",
         "complaints_count": len(complaints),
+        "supported_languages": list(VALID_LANGUAGES),
         **engine_status,
     }
 
@@ -327,7 +361,7 @@ async def parse_voice_endpoint(payload: VoiceParseRequest) -> dict[str, Any]:
 
 @app.post("/api/voice/status-query", tags=["Voice & NLU"])
 async def voice_status_query_endpoint(payload: StatusQueryRequest) -> dict[str, Any]:
-    """Answer a spoken status question in Hindi, Tamil, Hinglish, Tanglish, or English."""
+    """Answer a spoken status question across all supported Indian languages."""
     complaints = list_complaints()
     return parse_status_query(
         transcript=payload.transcript,
@@ -335,6 +369,48 @@ async def voice_status_query_endpoint(payload: StatusQueryRequest) -> dict[str, 
         language=payload.language,
         complaint_id=payload.complaint_id,
     )
+
+
+@app.post("/api/voice/transcribe", tags=["Voice & NLU"])
+async def transcribe_voice_endpoint(
+    audio: Annotated[UploadFile, File(...)],
+    language: Annotated[str, Form()] = "auto",
+) -> dict[str, Any]:
+    """Transcribe audio via Sarvam Saaras STT when SARVAM_API_KEY is set, else signal Web Speech fallback."""
+    audio_bytes = await audio.read()
+    if len(audio_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Audio clip exceeds the 10 MB limit.",
+        )
+
+    result = sarvam_transcribe_audio(
+        audio_bytes=audio_bytes,
+        filename=audio.filename or "recording.webm",
+        mime_type=audio.content_type or "audio/webm",
+        language=language,
+    )
+    if result is None:
+        return {
+            "available": False,
+            "fallback": "web_speech",
+            "transcript": None,
+            "provider": "web-speech-fallback",
+        }
+    return {"available": True, **result}
+
+
+@app.post("/api/voice/speak", tags=["Voice & NLU"])
+async def speak_voice_endpoint(payload: SpeakRequest) -> dict[str, Any]:
+    """Synthesize natural Indic audio via Sarvam Bulbul TTS when SARVAM_API_KEY is set."""
+    result = sarvam_synthesize_speech(text=payload.text, language=payload.language)
+    if result is None:
+        return {
+            "available": False,
+            "fallback": "browser_tts",
+            "provider": "browser-speech-synthesis",
+        }
+    return {"available": True, **result}
 
 
 @app.get("/api/complaints/nearby", tags=["Complaints"])
@@ -350,28 +426,20 @@ async def nearby_complaints_endpoint(
     resolved_lang = normalize_language_hint(language)
     if resolved_lang == "auto":
         resolved_lang = "en-IN"
+    tts_lang = LANGUAGE_TO_BASE.get(resolved_lang, "en-IN")
 
     prompt: str | None = None
+    tts_speak_text: str | None = None
     if matches:
-        top = matches[0]
-        dist = round(top["distance_m"])
-        cid = top["complaint_id"]
-        cat = top["category"]
-        lm = top["landmark"]
-        prompts = {
-            "hi-IN": f"{dist} मीटर के भीतर पहले से शिकायत {cid} ({lm} के पास {cat}) दर्ज है। क्या आप अपनी जानकारी इसमें जोड़ना चाहते हैं?",
-            "hinglish": f"{dist}m ke andar pehle se complaint {cid} ({lm} ke paas {cat}) maujood hai. Kya aap apni report ismein merge karna chahenge?",
-            "ta-IN": f"{dist} மீட்டருக்குள் ஏற்கனவே புகார் {cid} ({lm} அருகே {cat}) உள்ளது. உங்கள் தகவலை இதனுடன் இணைக்கவா?",
-            "tanglish": f"{dist}m kulla already complaint {cid} ({lm} pakkathula {cat}) register aagi irukku. Ungaloda report-a ithula merge pannalama?",
-            "en-IN": f"An open {cat} report ({cid}) already exists {dist}m away near {lm}. Would you like to merge your evidence into it?",
-        }
-        prompt = prompts.get(resolved_lang, prompts["en-IN"])
+        prompt, tts_speak_text = format_nearby_prompt(matches[0], resolved_lang)
 
     return {
         "count": len(matches),
         "radius_m": radius_m,
         "duplicate_detected": len(matches) > 0,
         "prompt": prompt,
+        "tts_lang": tts_lang,
+        "tts_speak_text": tts_speak_text,
         "matches": matches,
     }
 

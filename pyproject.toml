@@ -11,4 +11,4 @@ select = ["E", "F", "I", "UP", "B", "BLE", "RUF"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["database", "main", "nlu_parser"]
+known-first-party = ["ai_providers", "database", "languages", "main", "ml_classifier", "nlu_parser", "train_nlu_model"]

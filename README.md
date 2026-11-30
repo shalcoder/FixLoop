@@ -89,3 +89,18 @@ pytest -v
 | **Indian English** | `"Deeply eroded road edge outside Velachery school gate"` | `Broken Road Edge` · `High` · `Velachery School Gate` |
 | **Status (Hinglish)** | `"Meri road complaint ka kya hua?"` | Matches latest report (`FL-2026-0410` on seed) with verification prompt |
 | **Status (Tanglish)** | `"Ennoda complaint status enna?"` | Returns localized spoken status summary |
+
+---
+
+## Live Cloud Deployment (Render Backend + Vercel Frontend)
+
+1. **Deploy Backend to Render (using `render.yaml`):**
+   - Connect the GitHub repo in Render as a **Blueprint** (or Docker Web Service with Root Directory `backend`).
+   - `render.yaml` deploys `./backend/Dockerfile`, binds to Render's `$PORT`, and checks `/api/health`.
+   - *(Optional)* Add `GEMINI_API_KEY` and `SARVAM_API_KEY` in Render's **Environment** settings to enable cloud AI on your live URL while keeping GitHub zero-key.
+
+2. **Deploy Frontend to Vercel:**
+   - Import the GitHub repo in Vercel with **Root Directory** set to `frontend` (`frontend/vercel.json` handles Vite build + SPA routing).
+   - Add one Environment Variable in Vercel:
+     - `VITE_API_BASE_URL` = `https://<your-render-service>.onrender.com` (no trailing slash).
+   - Deploy — both API calls and `/uploads/*` images route over HTTPS to Render.
