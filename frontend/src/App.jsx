@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import RegionalBackground from "./components/regional/RegionalBackground.jsx";
 import RegionalMonumentArt from "./components/regional/RegionalMonumentArt.jsx";
+import { SplashMandala, SplashSkyline } from "./components/hero/SplashArtwork.jsx";
 import WarliCommunityArt from "./components/hero/WarliCommunityArt.jsx";
 import { LeafletComplaintsMap, LeafletPinPicker, regionCenter } from "./components/LeafletMap.jsx";
 import { VoiceStatusChecker } from "./components/VoiceStatusChecker.jsx";
@@ -243,6 +244,8 @@ function App() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All reports");
   const [openMenu, setOpenMenu] = useState(null);
+  const [splashMinDone, setSplashMinDone] = useState(false);
+  const [splashHidden, setSplashHidden] = useState(false);
   const regionMenuRef = useRef(null);
   const languageMenuRef = useRef(null);
   const selectedRegion = REGIONS.find((item) => item.value === region) || DEFAULT_REGION;
@@ -266,6 +269,20 @@ function App() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSplashMinDone(true), 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const splashExiting = splashMinDone && !loading;
+  const showSplash = !splashHidden;
+
+  useEffect(() => {
+    if (!splashExiting) return undefined;
+    const timer = window.setTimeout(() => setSplashHidden(true), 360);
+    return () => window.clearTimeout(timer);
+  }, [splashExiting]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -381,6 +398,18 @@ function App() {
 
   return (
     <div className="app-shell">
+      {showSplash && (
+        <div className={`app-splash ${splashExiting ? "is-exiting" : ""}`} role="status" aria-live="polite" aria-label="Loading FixLoop">
+          <SplashMandala />
+          <div className="app-splash__card">
+            <span className="brand-mark app-splash__logo" aria-hidden="true"><span /><span /><span /></span>
+            <div className="app-splash__brand">fixloop<span>.</span></div>
+            <p className="app-splash__tagline">Your neighbourhood, heard.</p>
+            <div className="app-splash__bar" aria-hidden="true"><span /></div>
+          </div>
+          <SplashSkyline />
+        </div>
+      )}
       <aside className="sidebar">
         <button className="brand-lockup" onClick={() => selectPage("home")} aria-label="FixLoop home">
           <span className="brand-mark"><span /><span /><span /></span>

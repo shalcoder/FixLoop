@@ -503,3 +503,90 @@ button:disabled { cursor: not-allowed; opacity: .68; }
   .ops-row-main { grid-template-columns: 1fr; gap: 8px; }
   .leaflet-map-shell, .leaflet-map-canvas { min-height: 360px; }
 }
+
+/* Splash Loading Screen */
+.app-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #f9fbf7 0%, #eff4ec 100%);
+  color: #1b4d3e;
+  overflow: hidden;
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+.app-splash.is-exiting {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.app-splash__mandala {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: min(360px, 55vw);
+  height: auto;
+  color: #1b4d3e;
+  opacity: 0.28;
+  pointer-events: none;
+}
+.app-splash__card {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px 32px;
+}
+.app-splash__logo {
+  transform: scale(1.55);
+  margin-bottom: 18px;
+}
+.app-splash__brand {
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #142a21;
+  line-height: 1.05;
+}
+.app-splash__brand span {
+  color: #df6d22;
+}
+.app-splash__tagline {
+  margin: 8px 0 22px;
+  font-size: 16px;
+  font-weight: 500;
+  color: #53655b;
+}
+.app-splash__bar {
+  width: 190px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(27, 77, 62, 0.14);
+  overflow: hidden;
+}
+.app-splash__bar span {
+  display: block;
+  width: 48%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #df6d22 0%, #1b4d3e 100%);
+  animation: splash-bar-slide 1.2s ease-in-out infinite;
+}
+@keyframes splash-bar-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
+}
+.app-splash__skyline {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1200px, 100vw);
+  height: auto;
+  pointer-events: none;
+}
