@@ -92,7 +92,16 @@ class StatusUpdateRequest(BaseModel):
     """Request payload for Municipal Demo ticket status transitions."""
 
     new_status: str
-    actor: str = Field(default="Simulated Municipal Queue", min_length=1, max_length=120)
+    actor: str = Field(default="Municipal Officer", min_length=1, max_length=120)
+    assigned_department: str | None = Field(default=None, max_length=120)
+    progress_note: str | None = Field(default=None, max_length=600)
+
+
+class RoleLoginRequest(BaseModel):
+    """Demo role login payload for Citizen vs Municipal Officer separation."""
+
+    role: str = Field(..., pattern="^(citizen|officer)$")
+    passcode: str | None = Field(default=None, max_length=64)
 
 
 class VerifyComplaintJson(BaseModel):
@@ -390,6 +399,52 @@ async def health_check() -> dict[str, Any]:
     }
 
 
+OFFICER_PASSCODE = os.getenv("FIXLOOP_OFFICER_PASSCODE", "fixloop-ops")
+OFFICER_TOKEN = os.getenv("FIXLOOP_OFFICER_TOKEN", "officer-fixloop-token")
+
+
+def _require_officer(request: Request) -> None:
+    """Enforce backend role separation on municipal officer workflow actions."""
+    role = (request.headers.get("x-fixloop-role") or "").strip().lower()
+    token = (request.headers.get("x-officer-token") or "").strip()
+    if role != "officer" or token != OFFICER_TOKEN:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Municipal officer authorization required to update workflow status.",
+        )
+
+
+@app.post("/api/auth/login", tags=["System"])
+async def auth_login_endpoint(payload: RoleLoginRequest) -> dict[str, Any]:
+    """Authenticate as a Citizen or Municipal Officer for workflow role separation."""
+    if payload.role == "officer":
+        if (payload.passcode or "").strip() != OFFICER_PASSCODE:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid municipal officer passcode.",
+            )
+        return {
+            "role": "officer",
+            "label": "Municipal Officer · Ward Operations",
+            "token": OFFICER_TOKEN,
+        }
+    return {
+        "role": "citizen",
+        "label": "Neighbourhood resident",
+        "token": "citizen-demo",
+    }
+
+
+@app.get("/api/auth/session", tags=["System"])
+async def auth_session_endpoint(request: Request) -> dict[str, Any]:
+    """Inspect current caller role based on request headers."""
+    role = (request.headers.get("x-fixloop-role") or "citizen").strip().lower()
+    token = (request.headers.get("x-officer-token") or "").strip()
+    if role == "officer" and token == OFFICER_TOKEN:
+        return {"role": "officer", "authenticated": True, "label": "Municipal Officer · Ward Operations"}
+    return {"role": "citizen", "authenticated": True, "label": "Neighbourhood resident"}
+
+
 @app.post("/api/voice/parse", tags=["Voice & NLU"])
 async def parse_voice_endpoint(payload: VoiceParseRequest) -> dict[str, Any]:
     """Parse a multilingual speech transcript into hazard slots and localized TTS guidance."""
@@ -405,12 +460,36 @@ async def parse_voice_endpoint(payload: VoiceParseRequest) -> dict[str, Any]:
 async def voice_status_query_endpoint(payload: StatusQueryRequest) -> dict[str, Any]:
     """Answer a spoken status question across all supported Indian languages."""
     complaints = list_complaints()
-    return parse_status_query(
+    result = parse_status_query(
         transcript=payload.transcript,
         complaints=complaints,
         language=payload.language,
         complaint_id=payload.complaint_id,
     )
+    matched = result.get("matched_complaint")
+    if matched:
+        status_val = matched.get("status", "Received")
+        next_map = {
+            "Received": "Awaiting municipal triage and review.",
+            "Under Review": "Department assignment by municipal officer.",
+            "Assigned": "Field repair crew dispatch.",
+            "Work in Progress": "Completion evidence upload and resolution.",
+            "Marked Resolved": "Citizen confirmation or reopen if unresolved.",
+            "Verified Resolved": "Closed and verified by citizen.",
+        }
+        history = matched.get("status_history") or []
+        latest_hist = history[-1] if history else None
+        result["assigned_department"] = matched.get("assigned_department")
+        result["latest_update"] = (
+            matched.get("progress_note")
+            or (
+                f"{latest_hist.get('new_status')} by {latest_hist.get('actor')} ({latest_hist.get('changed_at')})"
+                if latest_hist
+                else matched.get("updated_at")
+            )
+        )
+        result["expected_next_action"] = next_map.get(status_val)
+    return result
 
 
 @app.post("/api/voice/transcribe", tags=["Voice & NLU"])
@@ -631,13 +710,42 @@ async def create_complaint_endpoint(request: Request) -> JSONResponse:
 @app.patch("/api/complaints/{complaint_id}/status", tags=["Complaints"])
 async def update_complaint_status_endpoint(
     complaint_id: str,
-    payload: StatusUpdateRequest,
+    request: Request,
 ) -> dict[str, Any]:
-    """Advance a ticket through the Municipal Demo queue state machine."""
+    """Advance a ticket through the Municipal queue state machine (officer role required)."""
+    _require_officer(request)
+    content_type = request.headers.get("content-type", "").lower()
+    completion_photo_url: str | None = None
+
+    if "multipart/form-data" in content_type or "application/x-www-form-urlencoded" in content_type:
+        form = await request.form()
+        body_dict = {
+            "new_status": str(form.get("new_status") or "").strip(),
+            "actor": str(form.get("actor") or "Municipal Officer").strip() or "Municipal Officer",
+            "assigned_department": (
+                str(form.get("assigned_department")).strip()
+                if form.get("assigned_department")
+                else None
+            ),
+            "progress_note": (
+                str(form.get("progress_note")).strip()
+                if form.get("progress_note")
+                else None
+            ),
+        }
+        parsed: StatusUpdateRequest = _validate_model(StatusUpdateRequest, body_dict)
+        completion_photo_url = await _extract_optional_photo(form)
+    else:
+        body = await _read_json_object(request)
+        parsed = _validate_model(StatusUpdateRequest, body)
+
     return transition_complaint_status(
         complaint_id=complaint_id,
-        new_status=payload.new_status,
-        actor=payload.actor,
+        new_status=parsed.new_status,
+        actor=parsed.actor,
+        assigned_department=parsed.assigned_department,
+        progress_note=parsed.progress_note,
+        completion_photo_url=completion_photo_url,
     )
 
 

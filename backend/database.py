@@ -164,6 +164,8 @@ def init_db(db_path: str | Path | None = None, seed: bool = True) -> None:
                 landmark TEXT NOT NULL,
                 photo_url TEXT NULL,
                 status TEXT NOT NULL,
+                assigned_department TEXT NULL,
+                progress_note TEXT NULL,
                 support_count INTEGER NOT NULL DEFAULT 1,
                 reopen_count INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL,
@@ -234,6 +236,14 @@ def init_db(db_path: str | Path | None = None, seed: bool = True) -> None:
         if "reopen_count" not in cols:
             conn.execute(
                 "ALTER TABLE complaints ADD COLUMN reopen_count INTEGER NOT NULL DEFAULT 0;"
+            )
+        if "assigned_department" not in cols:
+            conn.execute(
+                "ALTER TABLE complaints ADD COLUMN assigned_department TEXT NULL;"
+            )
+        if "progress_note" not in cols:
+            conn.execute(
+                "ALTER TABLE complaints ADD COLUMN progress_note TEXT NULL;"
             )
 
         ev_cols = {
@@ -581,6 +591,8 @@ def _serialize_complaint(
         "landmark": row["landmark"],
         "photo_url": row["photo_url"],
         "status": status,
+        "assigned_department": row["assigned_department"] if "assigned_department" in row.keys() else None,
+        "progress_note": row["progress_note"] if "progress_note" in row.keys() else None,
         "support_count": int(row["support_count"]),
         "reopen_count": int(row["reopen_count"]),
         "created_at": row["created_at"],
@@ -814,7 +826,10 @@ def create_or_merge_complaint(
 def transition_complaint_status(
     complaint_id: str,
     new_status: str,
-    actor: str = "Simulated Municipal Queue",
+    actor: str = "Municipal Officer",
+    assigned_department: str | None = None,
+    progress_note: str | None = None,
+    completion_photo_url: str | None = None,
     db_path: str | Path | None = None,
 ) -> dict[str, Any]:
     """Advance a complaint along the municipal workflow transitions."""
@@ -846,22 +861,50 @@ def transition_complaint_status(
                 f"Allowed next statuses: {list(allowed)}."
             )
 
+        next_dept = (
+            assigned_department.strip()
+            if assigned_department and assigned_department.strip()
+            else (row["assigned_department"] if "assigned_department" in row.keys() else None)
+        )
+        next_note = (
+            progress_note.strip()
+            if progress_note and progress_note.strip()
+            else (row["progress_note"] if "progress_note" in row.keys() else None)
+        )
+
         conn.execute(
             """
             UPDATE complaints
-            SET status = ?, updated_at = ?
+            SET status = ?, assigned_department = ?, progress_note = ?, updated_at = ?
             WHERE complaint_id = ?;
             """,
-            (new_status, now, complaint_id),
+            (new_status, next_dept, next_note, now, complaint_id),
         )
+        history_actor = f"{actor} ({next_dept})" if next_dept else actor
         conn.execute(
             """
             INSERT INTO status_history (
                 complaint_id, old_status, new_status, actor, changed_at
             ) VALUES (?, ?, ?, ?, ?);
             """,
-            (complaint_id, current_status, new_status, actor, now),
+            (complaint_id, current_status, new_status, history_actor, now),
         )
+
+        if completion_photo_url or (progress_note and progress_note.strip()):
+            ev_type = (
+                "officer_completion"
+                if (completion_photo_url or new_status == "Marked Resolved")
+                else "officer_update"
+            )
+            ev_note = (progress_note or "").strip() or f"Municipal status updated to {new_status}."
+            conn.execute(
+                """
+                INSERT INTO complaint_evidence (
+                    complaint_id, note, photo_url, evidence_type, created_at
+                ) VALUES (?, ?, ?, ?, ?);
+                """,
+                (complaint_id, ev_note, completion_photo_url, ev_type, now),
+            )
 
         updated = conn.execute(
             "SELECT * FROM complaints WHERE complaint_id = ?;",

@@ -36,6 +36,8 @@ import {
 import RegionalBackground from "./components/regional/RegionalBackground.jsx";
 import RegionalMonumentArt from "./components/regional/RegionalMonumentArt.jsx";
 import WarliCommunityArt from "./components/hero/WarliCommunityArt.jsx";
+import { LeafletComplaintsMap, LeafletPinPicker, regionCenter } from "./components/LeafletMap.jsx";
+import { VoiceStatusChecker } from "./components/VoiceStatusChecker.jsx";
 
 const LANGUAGES = [
   { value: "auto", label: "Auto detect" },
@@ -130,11 +132,17 @@ const API_ERROR = "We couldn’t reach FixLoop. Check your connection and try ag
 
 function getVoterId() {
   const key = "fixloop-voter-id";
-  const existing = window.localStorage.getItem(key);
-  if (existing) return existing;
-  const voterId = window.crypto.randomUUID();
-  window.localStorage.setItem(key, voterId);
-  return voterId;
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing) return existing;
+    const voterId = window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : `voter-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    window.localStorage.setItem(key, voterId);
+    return voterId;
+  } catch {
+    return `voter-mem-${Math.random().toString(36).slice(2, 10)}`;
+  }
 }
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
@@ -202,11 +210,32 @@ function App() {
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
   const [region, setRegion] = useState(() => {
-    const savedRegion = window.localStorage.getItem("fixloop-region");
-    return REGIONS.some((item) => item.value === savedRegion) ? savedRegion : DEFAULT_REGION.value;
+    try {
+      const savedRegion = window.localStorage.getItem("fixloop-region");
+      return REGIONS.some((item) => item.value === savedRegion) ? savedRegion : DEFAULT_REGION.value;
+    } catch {
+      return DEFAULT_REGION.value;
+    }
   });
-  const [language, setLanguage] = useState("en-IN");
+  const [language, setLanguage] = useState("auto");
   const [showNotifications, setShowNotifications] = useState(false);
+  const [readNotifications, setReadNotifications] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem("fixloop-read-notifs");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [roleSession, setRoleSession] = useState(() => {
+    try {
+      const saved = window.sessionStorage.getItem("fixloop-role-session");
+      return saved ? JSON.parse(saved) : { role: "citizen", token: "citizen-demo", label: "Neighbourhood resident" };
+    } catch {
+      return { role: "citizen", token: "citizen-demo", label: "Neighbourhood resident" };
+    }
+  });
+  const [officerLoginOpen, setOfficerLoginOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [reportCategory, setReportCategory] = useState("");
   const [ticketOpen, setTicketOpen] = useState(null);
@@ -302,6 +331,54 @@ function App() {
   const visibleComplaints = filterComplaints(regionalComplaints);
   const visibleOperationsComplaints = filterComplaints(complaints);
 
+  const saveRoleSession = (next) => {
+    setRoleSession(next);
+    try {
+      window.sessionStorage.setItem("fixloop-role-session", JSON.stringify(next));
+    } catch {
+      // sessionStorage unavailable
+    }
+  };
+
+  const switchToCitizen = () => {
+    saveRoleSession({ role: "citizen", token: "citizen-demo", label: "Neighbourhood resident" });
+    setNotice("Switched to Citizen role.");
+  };
+
+  const notificationItems = regionalComplaints
+    .filter((item) => ["Marked Resolved", "Work in Progress", "Assigned", "Reopened"].includes(item.status))
+    .slice(0, 6)
+    .map((item) => ({
+      id: `${item.complaint_id}:${item.status}:${item.updated_at}`,
+      complaint: item,
+      label:
+        item.status === "Marked Resolved"
+          ? `${item.complaint_id} · confirm the repair`
+          : `${item.complaint_id} · ${item.status}`,
+    }));
+  const unreadCount = notificationItems.filter((n) => !readNotifications.includes(n.id)).length;
+
+  const markNotificationRead = (id) => {
+    if (readNotifications.includes(id)) return;
+    const next = [...readNotifications, id].slice(-50);
+    setReadNotifications(next);
+    try {
+      window.localStorage.setItem("fixloop-read-notifs", JSON.stringify(next));
+    } catch {
+      // localStorage unavailable
+    }
+  };
+
+  const markAllNotificationsRead = () => {
+    const next = Array.from(new Set([...readNotifications, ...notificationItems.map((n) => n.id)])).slice(-50);
+    setReadNotifications(next);
+    try {
+      window.localStorage.setItem("fixloop-read-notifs", JSON.stringify(next));
+    } catch {
+      // localStorage unavailable
+    }
+  };
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -356,21 +433,29 @@ function App() {
           <NavButton icon={MessageCircle} label="Community" active={page === "community"} onClick={() => selectPage("community")} />
           <NavButton icon={MapPin} label="Area map" active={page === "map"} onClick={() => selectPage("map")} />
           <div className="nav-caption nav-caption-spaced">CITY SERVICES</div>
-          <NavButton icon={Construction} label="Roads & repairs" active={false} onClick={() => openReport("Pothole")} />
+          <NavButton icon={Construction} label="Roads & repairs" active={page === "roads"} onClick={() => selectPage("roads")} />
           <NavButton icon={CircleHelp} label="How it works" active={page === "how"} onClick={() => selectPage("how")} />
         </nav>
 
         <div className="sidebar-bottom">
           <button className="ops-switch" onClick={() => selectPage("operations")}>
             <span className="ops-icon"><ShieldCheck size={21} /></span>
-            <span><strong>City operations</strong><small>Municipal workspace</small></span>
+            <span><strong>City operations</strong><small>{roleSession.role === "officer" ? "Officer signed in" : "Municipal workspace"}</small></span>
             <ArrowRight size={18} />
           </button>
-          <div className="sidebar-profile">
-            <div className="avatar">A</div>
-            <div><strong>Neighbourhood resident</strong><small>{selectedRegion.city}, India</small></div>
+          <button
+            type="button"
+            className="sidebar-profile sidebar-profile-btn"
+            onClick={() => (roleSession.role === "officer" ? switchToCitizen() : setOfficerLoginOpen(true))}
+            title={roleSession.role === "officer" ? "Switch back to Citizen" : "Sign in as Municipal Officer"}
+          >
+            <div className="avatar">{roleSession.role === "officer" ? "M" : "A"}</div>
+            <div>
+              <strong>{roleSession.role === "officer" ? "Municipal Officer" : "Neighbourhood resident"}</strong>
+              <small>{roleSession.role === "officer" ? "Click to switch to Citizen" : `${selectedRegion.city}, India`}</small>
+            </div>
             <MoreHorizontal size={20} className="muted-icon" />
-          </div>
+          </button>
           <div className="sidebar-footer">A city that listens, moves.</div>
         </div>
       </aside>
@@ -429,19 +514,45 @@ function App() {
             <div className="notification-wrap">
               <button className={`icon-button ${showNotifications ? "is-active" : ""}`} aria-label="Notifications" onClick={() => setShowNotifications((show) => !show)}>
                 <Bell size={22} />
-                {regionalComplaints.some((item) => item.status === "Marked Resolved") && <span className="notification-dot" />}
+                {unreadCount > 0 && <span className="notification-dot" />}
               </button>
               {showNotifications && <div className="notification-popover">
-                <strong>City updates</strong>
-                <p>{regionalComplaints.some((item) => item.status === "Marked Resolved") ? "A repair is waiting for your confirmation." : "You’re all caught up on city updates."}</p>
-                {regionalComplaints.filter((item) => item.status === "Marked Resolved").slice(0, 2).map((item) => (
-                  <button key={item.complaint_id} onClick={() => { setTicketOpen(item); setShowNotifications(false); }}>
-                    <CheckCircle2 size={18} /><span>{item.complaint_id} · confirm the repair</span>
-                  </button>
-                ))}
+                <div className="notification-popover-head">
+                  <strong>City updates {unreadCount > 0 ? `(${unreadCount})` : ""}</strong>
+                  {unreadCount > 0 && (
+                    <button type="button" className="text-link-button" onClick={markAllNotificationsRead}>Mark all read</button>
+                  )}
+                </div>
+                <p>{notificationItems.length ? "Click any update to open the report." : "You’re all caught up on city updates."}</p>
+                {notificationItems.map((entry) => {
+                  const isUnread = !readNotifications.includes(entry.id);
+                  return (
+                    <button
+                      key={entry.id}
+                      className={isUnread ? "notif-unread" : "notif-read"}
+                      onClick={() => {
+                        markNotificationRead(entry.id);
+                        setTicketOpen(entry.complaint);
+                        setShowNotifications(false);
+                      }}
+                    >
+                      <CheckCircle2 size={18} />
+                      <span>{entry.label}</span>
+                      {isUnread && <i className="notif-unread-pill">New</i>}
+                    </button>
+                  );
+                })}
               </div>}
             </div>
-            <div className="avatar avatar-top" aria-label="Neighbourhood resident">A</div>
+            <button
+              type="button"
+              className="avatar avatar-top"
+              aria-label={roleSession.role === "officer" ? "Municipal Officer (click to switch)" : "Neighbourhood resident (click for Officer sign-in)"}
+              onClick={() => (roleSession.role === "officer" ? switchToCitizen() : setOfficerLoginOpen(true))}
+              title={roleSession.role === "officer" ? "Municipal Officer · Click to switch to Citizen" : "Citizen · Click to sign in as Officer"}
+            >
+              {roleSession.role === "officer" ? "M" : "A"}
+            </button>
           </div>
         </header>
 
@@ -463,6 +574,7 @@ function App() {
         {page === "reports" && <ReportsPage
           complaints={visibleComplaints}
           allCount={regionalComplaints.length}
+          language={language}
           search={search}
           setSearch={setSearch}
           statusFilter={statusFilter}
@@ -479,6 +591,12 @@ function App() {
           onReport={() => openReport()}
         />}
         {page === "map" && <MapPage complaints={regionalComplaints} region={selectedRegion} loading={loading} onOpenTicket={setTicketOpen} />}
+        {page === "roads" && <RoadsPage
+          complaints={regionalComplaints}
+          region={selectedRegion}
+          onReport={openReport}
+          onOpenTicket={setTicketOpen}
+        />}
         {page === "how" && <HowItWorksPage
           onReport={() => openReport()}
           onViewMap={() => selectPage("map")}
@@ -492,6 +610,9 @@ function App() {
           statusFilter={statusFilter}
           setStatusFilter={setStatusFilter}
           loading={loading}
+          roleSession={roleSession}
+          onRequestOfficerLogin={() => setOfficerLoginOpen(true)}
+          onSwitchCitizen={switchToCitizen}
           onOpenTicket={setTicketOpen}
           onUpdated={updateComplaint}
           onRefresh={loadData}
@@ -509,6 +630,7 @@ function App() {
       {reportOpen && <ReportDialog
         initialLanguage={language}
         initialCategory={reportCategory}
+        region={selectedRegion}
         onClose={() => setReportOpen(false)}
         onCreated={(created) => {
           setReportOpen(false);
@@ -522,6 +644,8 @@ function App() {
       {ticketOpen && <TicketDrawer
         key={ticketOpen.complaint_id}
         complaint={ticketOpen}
+        roleSession={roleSession}
+        onRequestOfficerLogin={() => setOfficerLoginOpen(true)}
         onClose={() => {
           setTicketOpen(null);
           if (page === "community") setCommunityRefresh((value) => value + 1);
@@ -533,13 +657,22 @@ function App() {
         }}
       />}
 
+      {officerLoginOpen && <OfficerLoginModal
+        onClose={() => setOfficerLoginOpen(false)}
+        onSuccess={(session) => {
+          saveRoleSession(session);
+          setOfficerLoginOpen(false);
+          setNotice("Signed in as Municipal Officer.");
+        }}
+      />}
+
       {notice && <div className="toast" role="status"><CheckCircle2 size={17} />{notice}<button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button></div>}
     </div>
   );
 }
 
 function pageTitle(page) {
-  return ({ home: "Overview", reports: "My reports", community: "Community", map: "Area map", how: "How it works", operations: "City operations" })[page] || "Overview";
+  return ({ home: "Overview", reports: "My reports", community: "Community", map: "Area map", roads: "Roads & repairs", how: "How it works", operations: "City operations" })[page] || "Overview";
 }
 
 function NavButton({ icon: Icon, label, active, count, onClick }) {
@@ -639,13 +772,20 @@ function ReportRow({ item, onClick }) {
   </button>;
 }
 
-function ReportsPage({ complaints, allCount, search, setSearch, statusFilter, setStatusFilter, loading, onOpenTicket, onReport, onRefresh }) {
+function ReportsPage({ complaints, allCount, language, search, setSearch, statusFilter, setStatusFilter, loading, onOpenTicket, onReport, onRefresh }) {
   const filters = ["All reports", "Received", "Under Review", "Assigned", "Work in Progress", "Marked Resolved", "Verified Resolved", "Reopened"];
   return <div className="page-content inner-page">
     <div className="page-title-row">
       <div><div className="eyebrow"><span className="eyebrow-line" /> YOUR CITY, IN THE LOOP</div><h1>My reports<span className="title-count">{allCount}</span></h1><p>Every report has a story. Follow yours all the way through.</p></div>
       <button className="primary-button" onClick={onReport}><Plus size={20} /> New report</button>
     </div>
+    <VoiceStatusChecker
+      api={api}
+      language={language}
+      toSpeechLocale={toSpeechLocale}
+      onOpenComplaint={onOpenTicket}
+      StatusPill={StatusPill}
+    />
     <div className="toolbar">
       <label className="search-field"><Search size={20} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search reports, places or IDs" /></label>
       <label className="filter-field"><Filter size={18} /><select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>{filters.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
@@ -772,43 +912,87 @@ function MapPage({ complaints, region, loading, onOpenTicket }) {
   const located = complaints.filter((item) => Number.isFinite(item.latitude) && Number.isFinite(item.longitude));
   return <div className="page-content inner-page">
     <div className="page-title-row">
-      <div><div className="eyebrow"><span className="eyebrow-line" /> {region.value.toUpperCase()}</div><h1>Area map</h1><p>A clearer view of the issues being reported around {region.city}.</p></div>
+      <div><div className="eyebrow"><span className="eyebrow-line" /> {region.value.toUpperCase()}</div><h1>Area map</h1><p>Live OpenStreetMap view of the issues reported around {region.city}.</p></div>
       <span className="map-live"><span className="live-pulse" /> NEIGHBOURHOOD REPORTS</span>
     </div>
     <div className="map-page-layout">
-      <div className={`map-canvas region-map-${region.art}`} style={{ "--region-accent": region.accent }}>
-        <div className="map-grid-lines" />
-        <svg className="map-streets" viewBox="0 0 760 510" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M-20 130 C120 120 160 185 260 155 S410 70 520 132 660 185 780 115" />
-          <path d="M-10 340 C110 310 120 235 220 250 S385 370 510 310 660 240 780 285" />
-          <path d="M200 -20 C230 100 300 120 290 240 S240 380 280 540" />
-          <path d="M500 -20 C460 95 510 160 490 245 S445 400 520 540" />
-          <path d="M-10 230 C100 210 170 260 265 225 S430 190 535 228 680 340 780 320" />
-          <path d="M80 0 C120 110 75 180 130 260 S200 400 155 530" />
-        </svg>
-        <div className="map-water water-one" /><div className="map-water water-two" />
-        <div className="map-park park-one">{region.areas[0].toUpperCase()}</div><div className="map-park park-two">{region.areas[1].toUpperCase()}</div>
-        {located.slice(0, 6).map((item, index) => <button key={item.complaint_id} className={`map-pin pin-${index + 1}`} onClick={() => onOpenTicket(item)} title={`${item.category} · ${item.landmark}`}>
-          <span><CategoryIcon name={item.category} size={17} /></span><i />
-        </button>)}
-        {!located.length && !loading && <div className="map-empty">No report locations in {region.city} yet</div>}
-        <div className="map-scale"><span /><small>1 km</small></div>
-        <div className="map-legend"><span><i className="legend-open" /> Open</span><span><i className="legend-progress" /> In progress</span><span><i className="legend-resolved" /> Resolved</span></div>
-        <div className="map-label map-label-a">{region.areas[0].toUpperCase()}</div><div className="map-label map-label-b">{region.areas[1].toUpperCase()}</div><div className="map-label map-label-c">{region.areas[2]?.toUpperCase() || region.city.toUpperCase()}</div>
-      </div>
+      <LeafletComplaintsMap complaints={located} region={region} loading={loading} onOpenTicket={onOpenTicket} />
       <aside className="map-aside">
         <div className="map-aside-heading"><span>{region.city.toUpperCase()} SNAPSHOT</span><Compass size={20} /></div>
         <h2>{loading ? "…" : located.length}<small> reported locations</small></h2>
-        <p>Issues with a location pin are plotted on the neighbourhood view.</p>
+        <p>Click any marker on the map or select an issue below to inspect details.</p>
         <div className="map-aside-divider" />
         <div className="map-issue-list">
-          {located.slice(0, 4).map((item) => <button key={item.complaint_id} onClick={() => onOpenTicket(item)}>
+          {located.slice(0, 5).map((item) => <button key={item.complaint_id} onClick={() => onOpenTicket(item)}>
             <span className="map-list-icon"><CategoryIcon name={item.category} size={18} /></span><span><strong>{item.landmark}</strong><small>{item.category} · {item.complaint_id}</small></span><ArrowRight size={14} />
           </button>)}
+          {!located.length && !loading && <p className="map-empty-aside">No coordinates logged in {region.city} yet.</p>}
         </div>
-        <p className="map-disclaimer">Illustrative {region.city} view · pins use report coordinates in this region.</p>
+        <p className="map-disclaimer">Real coordinates plotted on OpenStreetMap tiles for {region.city}.</p>
       </aside>
     </div>
+  </div>;
+}
+
+const ROAD_SERVICES = [
+  { name: "Pothole", dept: "Road Surface & Asphalt Unit", sla: "48 hrs inspection", summary: "Deep craters, sunken patches, and broken tarmac." },
+  { name: "Waterlogging", dept: "Stormwater & Drainage Unit", sla: "24 hrs pump/drain", summary: "Standing rainwater, blocked storm drains, and flooded junctions." },
+  { name: "Open Manhole", dept: "Sewerage & Safety Rapid Team", sla: "Immediate barricade", summary: "Uncovered or damaged manhole lids posing pedestrian/rider danger." },
+  { name: "Broken Road Edge", dept: "Civil Works & Shoulder Crew", sla: "72 hrs repair", summary: "Collapsed kerbs, eroded shoulders, and crumbling road edges." },
+  { name: "Streetlight", dept: "Electrical & Lighting Maintenance", sla: "48 hrs restoration", summary: "Dark stretches, flickering poles, or damaged junction boxes." },
+];
+
+function RoadsPage({ complaints, region, onReport, onOpenTicket }) {
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const filtered = selectedCategory === "All"
+    ? complaints
+    : complaints.filter((item) => item.category === selectedCategory);
+
+  return <div className="page-content inner-page">
+    <div className="page-title-row">
+      <div><div className="eyebrow"><span className="eyebrow-line" /> CITY SERVICES · {region.city.toUpperCase()}</div><h1>Roads &amp; repairs</h1><p>Explore municipal road maintenance categories, response targets, and active issues in {region.city}.</p></div>
+      <button className="primary-button" onClick={() => onReport(selectedCategory === "All" ? "" : selectedCategory)}><Plus size={20} /> Report road issue</button>
+    </div>
+    <div className="roads-service-grid">
+      {ROAD_SERVICES.map((service) => {
+        const count = complaints.filter((item) => item.category === service.name).length;
+        const active = selectedCategory === service.name;
+        return (
+          <div key={service.name} className={`roads-service-card ${active ? "is-selected" : ""}`}>
+            <div className="roads-card-head">
+              <span className={`category-icon category-${CATEGORIES.find((c) => c.name === service.name)?.color || "orange"}`}>
+                <CategoryIcon name={service.name} size={22} />
+              </span>
+              <span className="roads-count-badge">{count} active</span>
+            </div>
+            <h3>{service.name}</h3>
+            <p>{service.summary}</p>
+            <div className="roads-meta">
+              <small><strong>Unit:</strong> {service.dept}</small>
+              <small><strong>Target:</strong> {service.sla}</small>
+            </div>
+            <div className="roads-card-actions">
+              <button type="button" className="outline-button" onClick={() => setSelectedCategory(active ? "All" : service.name)}>
+                {active ? "Show all" : "Filter list"}
+              </button>
+              <button type="button" className="primary-button" onClick={() => onReport(service.name)}>
+                Report <ArrowRight size={15} />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+    <section className="roads-filtered-list">
+      <div className="section-heading compact-heading">
+        <div><div className="eyebrow">ACTIVE QUEUE IN {region.city.toUpperCase()}</div><h2>{selectedCategory === "All" ? "All road & repair reports" : `${selectedCategory} reports`}</h2></div>
+        {selectedCategory !== "All" && <button type="button" className="text-button" onClick={() => setSelectedCategory("All")}>Show all categories</button>}
+      </div>
+      <div className="recent-list">
+        {filtered.map((item) => <ReportRow key={item.complaint_id} item={item} onClick={() => onOpenTicket(item)} />)}
+        {filtered.length === 0 && <EmptyState title="No issues in this category" detail={`No ${selectedCategory.toLowerCase()} reports logged in ${region.city} yet.`} action={<button className="primary-button" onClick={() => onReport(selectedCategory === "All" ? "" : selectedCategory)}>Report an issue</button>} />}
+      </div>
+    </section>
   </div>;
 }
 
@@ -919,8 +1103,9 @@ function HowItWorksPage({ onReport, onViewMap, onViewCommunity }) {
   </div>;
 }
 
-function OperationsPage({ complaints, allComplaints, search, setSearch, statusFilter, setStatusFilter, loading, onOpenTicket, onUpdated, onRefresh }) {
+function OperationsPage({ complaints, allComplaints, search, setSearch, statusFilter, setStatusFilter, loading, roleSession, onRequestOfficerLogin, onSwitchCitizen, onOpenTicket, onUpdated, onRefresh }) {
   const [actionError, setActionError] = useState("");
+  const isOfficer = roleSession?.role === "officer";
   const pending = allComplaints.filter((item) => ["Received", "Under Review", "Reopened"].includes(item.status)).length;
   const critical = allComplaints.filter((item) => item.severity === "High" && item.status !== "Verified Resolved").length;
   const assigned = allComplaints.filter((item) => item.status === "Assigned").length;
@@ -930,15 +1115,22 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
   const reopened = allComplaints.filter((item) => item.status === "Reopened").length;
   const statusOptions = ["All reports", "Received", "Under Review", "Assigned", "Work in Progress", "Marked Resolved", "Verified Resolved", "Reopened"];
 
-  const advance = async (item, event) => {
-    event.stopPropagation();
+  const advance = async (item) => {
+    if (!isOfficer) {
+      onRequestOfficerLogin();
+      return;
+    }
     const next = item.allowed_next_statuses?.[0];
     if (!next) return;
     try {
       const updated = await api(`/api/complaints/${encodeURIComponent(item.complaint_id)}/status`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ new_status: next, actor: "Simulated Municipal Queue" }),
+        headers: {
+          "Content-Type": "application/json",
+          "X-FixLoop-Role": roleSession.role,
+          "X-Officer-Token": roleSession.token,
+        },
+        body: JSON.stringify({ new_status: next, actor: "Municipal Officer" }),
       });
       setActionError("");
       onUpdated(updated);
@@ -949,9 +1141,25 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
 
   return <div className="page-content ops-page">
     <div className="ops-title-row">
-      <div><div className="eyebrow"><span className="eyebrow-line" /> FIXLOOP · MUNICIPAL WORKSPACE</div><h1>City operations<span className="demo-chip">DEMO DATA</span></h1><p>A live view of community reports and the next action for every ticket.</p></div>
-      <button className="outline-button" onClick={onRefresh}><Radio size={18} /> Refresh queue</button>
+      <div><div className="eyebrow"><span className="eyebrow-line" /> FIXLOOP · MUNICIPAL WORKSPACE</div><h1>City operations<span className="demo-chip">{isOfficer ? "OFFICER MODE" : "CITIZEN READ-ONLY"}</span></h1><p>A live view of community reports and the next action for every ticket.</p></div>
+      <div className="ops-header-actions">
+        {isOfficer ? (
+          <button type="button" className="outline-button" onClick={onSwitchCitizen}>Switch to Citizen</button>
+        ) : (
+          <button type="button" className="primary-button" onClick={onRequestOfficerLogin}><ShieldCheck size={18} /> Officer sign-in</button>
+        )}
+        <button type="button" className="outline-button" onClick={onRefresh}><Radio size={18} /> Refresh queue</button>
+      </div>
     </div>
+    {!isOfficer && (
+      <div className="ops-role-banner" role="status">
+        <div>
+          <strong>Viewing as Citizen (read-only)</strong>
+          <span>Municipal status transitions, department assignments, and completion evidence require Municipal Officer authorization.</span>
+        </div>
+        <button type="button" className="primary-button" onClick={onRequestOfficerLogin}>Sign in as Officer</button>
+      </div>
+    )}
     <div className="ops-metrics">
       <MetricCard label="Total reports" value={allComplaints.length} note="Across all neighbourhoods" icon={FileCheck2} tone="green" />
       <MetricCard label="Needs attention" value={pending} note="Received or under review" icon={Clock3} tone="amber" />
@@ -972,15 +1180,30 @@ function OperationsPage({ complaints, allComplaints, search, setSearch, statusFi
       <div className="report-table ops-table">
         <div className="table-head"><span>ISSUE / LOCATION</span><span>PRIORITY</span><span>STATUS</span><span>REPORTED</span><span>NEXT ACTION</span></div>
         {loading && <div className="table-message">Loading city reports…</div>}
-        {!loading && complaints.map((item) => <button className="table-row ops-row" key={item.complaint_id} onClick={() => onOpenTicket(item)}>
-          <span className="table-issue"><span className="table-icon"><CategoryIcon name={item.category} /></span><span><strong>{item.category}</strong><small><MapPin size={15} />{item.landmark} · {item.complaint_id}</small></span></span>
-          <span><span className={`priority-text priority-${item.severity.toLowerCase()}`}><i />{item.severity}</span></span>
-          <span><StatusPill status={item.status} /></span>
-          <span className="table-date">{formatDate(item.created_at, true)}</span>
-          <span className="next-action" onClick={(event) => advance(item, event)}>
-            {item.allowed_next_statuses?.length ? <span className="advance-label">{item.allowed_next_statuses[0]} <ArrowRight size={13} /></span> : item.needs_citizen_verification ? <span className="waiting-label"><Clock3 size={13} /> Resident check</span> : <span className="done-label"><Check size={14} /> Complete</span>}
-          </span>
-        </button>)}
+        {!loading && complaints.map((item) => <div className="table-row ops-row" key={item.complaint_id}>
+          <button type="button" className="ops-row-main" onClick={() => onOpenTicket(item)}>
+            <span className="table-issue"><span className="table-icon"><CategoryIcon name={item.category} /></span><span><strong>{item.category}</strong><small><MapPin size={15} />{item.landmark} · {item.complaint_id}</small></span></span>
+            <span><span className={`priority-text priority-${item.severity.toLowerCase()}`}><i />{item.severity}</span></span>
+            <span><StatusPill status={item.status} /></span>
+            <span className="table-date">{formatDate(item.created_at, true)}</span>
+          </button>
+          <div className="next-action">
+            {item.allowed_next_statuses?.length ? (
+              <button
+                type="button"
+                className="advance-label"
+                onClick={() => advance(item)}
+                title={isOfficer ? `Advance to ${item.allowed_next_statuses[0]}` : "Officer sign-in required"}
+              >
+                {item.allowed_next_statuses[0]} <ArrowRight size={13} />
+              </button>
+            ) : item.needs_citizen_verification ? (
+              <span className="waiting-label"><Clock3 size={13} /> Resident check</span>
+            ) : (
+              <span className="done-label"><Check size={14} /> Complete</span>
+            )}
+          </div>
+        </div>)}
         {!loading && complaints.length === 0 && <EmptyState title="No reports in this view" detail="Try another search or status filter." />}
       </div>
       <div className="queue-footer"><span>Showing {complaints.length} of {allComplaints.length} reports</span><span>Every status change is recorded in the activity timeline.</span></div>
@@ -997,10 +1220,72 @@ function EmptyState({ title, detail, action }) {
   return <div className="empty-state"><span className="empty-mark"><MapPin size={24} /></span><strong>{title}</strong><p>{detail}</p>{action}</div>;
 }
 
-function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) {
+function OfficerLoginModal({ onClose, onSuccess }) {
+  const [passcode, setPasscode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submitLogin = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const session = await api("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "officer", passcode }),
+      });
+      onSuccess(session);
+    } catch (err) {
+      setError(err.message || "Invalid municipal officer passcode.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="dialog-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
+      <section className="officer-login-dialog" role="dialog" aria-modal="true" aria-labelledby="officer-login-title">
+        <header className="dialog-header">
+          <div className="dialog-brand"><ShieldCheck size={16} /><span>FIXLOOP · MUNICIPAL ACCESS</span></div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close officer sign-in" disabled={busy}><X size={18} /></button>
+        </header>
+        <div className="dialog-body">
+          <h2 id="officer-login-title">Sign in as Municipal Officer</h2>
+          <p className="dialog-intro">Authorized city officers can assign departments, record repair progress, upload completion evidence, and mark issues resolved.</p>
+          <form onSubmit={submitLogin} className="officer-login-form">
+            <label className="form-field">
+              <span>OFFICER PASSCODE</span>
+              <input
+                type="password"
+                value={passcode}
+                onChange={(e) => setPasscode(e.target.value)}
+                placeholder="Enter passcode (demo: fixloop-ops)"
+                autoFocus
+              />
+            </label>
+            <div className="officer-demo-hint">
+              <span>Demo passcode: <code>fixloop-ops</code></span>
+              <button type="button" className="text-link-button" onClick={() => setPasscode("fixloop-ops")}>Fill demo passcode</button>
+            </div>
+            {error && <div className="dialog-error" role="alert"><CircleHelp size={18} />{error}</div>}
+            <div className="dialog-actions">
+              <button type="button" className="outline-button" onClick={onClose} disabled={busy}>Stay Citizen</button>
+              <button type="submit" className="primary-button" disabled={busy || !passcode.trim()}>
+                {busy ? "Verifying…" : "Sign in as Officer"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ReportDialog({ initialLanguage, initialCategory, region, onClose, onCreated }) {
   const [transcript, setTranscript] = useState("");
   const [liveTranscript, setLiveTranscript] = useState("");
-  const [language, setLanguage] = useState(initialLanguage || "en-IN");
+  const [language, setLanguage] = useState(initialLanguage || "auto");
   const [category, setCategory] = useState(initialCategory || "");
   const [severity, setSeverity] = useState("Medium");
   const [landmark, setLandmark] = useState("");
@@ -1011,6 +1296,7 @@ function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) 
   const [photoPreview, setPhotoPreview] = useState("");
   const [phase, setPhase] = useState("capture");
   const [listening, setListening] = useState(false);
+  const [transcribingAudio, setTranscribingAudio] = useState(false);
   const [speechConfidence, setSpeechConfidence] = useState(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1019,80 +1305,160 @@ function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) 
   const [mergeId, setMergeId] = useState("");
   const [locationMessage, setLocationMessage] = useState("");
   const recognitionRef = useRef(null);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
   const fileRef = useRef(null);
   const photoPreviewRef = useRef("");
   const reportText = [transcript, liveTranscript].filter(Boolean).join(" ").trim();
 
   useEffect(() => () => {
     recognitionRef.current?.stop();
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
     if (photoPreviewRef.current) URL.revokeObjectURL(photoPreviewRef.current);
   }, []);
 
-  const startListening = () => {
+  const stopListening = () => {
+    recognitionRef.current?.stop();
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    }
+    setListening(false);
+  };
+
+  const startListening = async () => {
     setError("");
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-      setError("Voice input isn’t available in this browser. You can type your report instead.");
-      return;
-    }
-    try {
-      const recognition = new SpeechRecognition();
-      recognition.lang = toSpeechLocale(language);
-      recognition.continuous = false;
-      recognition.interimResults = true;
-      recognition.onresult = (event) => {
-        let finalText = "";
-        let interimText = "";
-        for (let index = event.resultIndex; index < event.results.length; index += 1) {
-          const text = event.results[index][0].transcript;
-          if (event.results[index].isFinal) {
-            finalText += text;
-            const confidence = event.results[index][0].confidence;
-            if (Number.isFinite(confidence)) setSpeechConfidence(confidence);
+    let startedAny = false;
+
+    if (SpeechRecognition) {
+      try {
+        const recognition = new SpeechRecognition();
+        recognition.lang = toSpeechLocale(language);
+        recognition.continuous = false;
+        recognition.interimResults = true;
+        recognition.onresult = (event) => {
+          let finalText = "";
+          let interimText = "";
+          for (let index = event.resultIndex; index < event.results.length; index += 1) {
+            const text = event.results[index][0].transcript;
+            if (event.results[index].isFinal) {
+              finalText += text;
+              const confidence = event.results[index][0].confidence;
+              if (Number.isFinite(confidence)) setSpeechConfidence(confidence);
+            } else interimText += text;
           }
-          else interimText += text;
-        }
-        if (finalText) {
-          setTranscript((value) => `${value}${value ? " " : ""}${finalText}`.trim());
-          setLiveTranscript(interimText);
-        } else {
-          setLiveTranscript(interimText);
-        }
-      };
-      recognition.onerror = (event) => {
-        const message = event.error === "not-allowed"
-          ? "Microphone access was denied. Allow microphone access in your browser, or type your report."
-          : `Voice capture stopped (${event.error}). You can try again or type your report.`;
-        setError(message);
-      };
-      recognition.onend = () => setListening(false);
-      recognitionRef.current = recognition;
-      recognition.start();
-      setListening(true);
-    } catch {
-      setError("Couldn’t start voice capture. Check your microphone permission or type your report.");
+          if (finalText) {
+            setTranscript((value) => `${value}${value ? " " : ""}${finalText}`.trim());
+            setLiveTranscript(interimText);
+          } else {
+            setLiveTranscript(interimText);
+          }
+        };
+        recognition.onerror = (event) => {
+          if (event.error === "not-allowed") {
+            setError("Microphone access was denied. Allow microphone access in your browser, or type your report.");
+          }
+        };
+        recognition.onend = () => {
+          if (!mediaRecorderRef.current || mediaRecorderRef.current.state === "inactive") {
+            setListening(false);
+          }
+        };
+        recognitionRef.current = recognition;
+        recognition.start();
+        startedAny = true;
+        setListening(true);
+      } catch {
+        // Continue to MediaRecorder capture
+      }
     }
+
+    if (navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined") {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const recorder = new MediaRecorder(stream);
+        audioChunksRef.current = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) audioChunksRef.current.push(e.data);
+        };
+        recorder.onstop = async () => {
+          stream.getTracks().forEach((track) => track.stop());
+          const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || "audio/webm" });
+          if (blob.size > 0) {
+            setTranscribingAudio(true);
+            try {
+              const form = new FormData();
+              form.append("audio", blob, "report.webm");
+              form.append("language", language || "auto");
+              const res = await api("/api/voice/transcribe", { method: "POST", body: form });
+              if (res?.available && res.transcript) {
+                setTranscript((prev) => res.transcript || prev);
+                setLiveTranscript("");
+                if (res.language) setLanguage(res.language);
+              }
+            } catch {
+              // Keep Web Speech transcript or manual text fallback
+            } finally {
+              setTranscribingAudio(false);
+            }
+          }
+          setListening(false);
+        };
+        mediaRecorderRef.current = recorder;
+        recorder.start();
+        startedAny = true;
+        setListening(true);
+      } catch {
+        if (!startedAny) {
+          setError("Voice input isn’t available in this browser. You can type your report instead.");
+        }
+      }
+    } else if (!startedAny) {
+      setError("Voice input isn’t available in this browser. You can type your report instead.");
+    }
+  };
+
+  const applyPickedCoordinates = (lat, lng, sourceLabel = "Map pin updated") => {
+    const next = { latitude: lat, longitude: lng };
+    setLocation(next);
+    setLatitudeText(lat.toFixed(6));
+    setLongitudeText(lng.toFixed(6));
+    const outOfRegion = region?.bounds && (
+      lat < region.bounds[0] || lat > region.bounds[1] || lng < region.bounds[2] || lng > region.bounds[3]
+    );
+    setLocationMessage(
+      outOfRegion
+        ? `${sourceLabel} · Note: coordinates are outside ${region.city}. Drag the pin or click Center on ${region.city}.`
+        : sourceLabel,
+    );
+  };
+
+  const centerOnSelectedCity = () => {
+    const [lat, lng] = regionCenter(region);
+    applyPickedCoordinates(lat, lng, `Centered on ${region.city}`);
   };
 
   const captureLocation = () => {
     setError("");
     setLocationMessage("");
     if (!navigator.geolocation) {
-      setLocationMessage("Location isn’t available here. Enter coordinates below or continue with a map landmark.");
+      setLocationMessage("Location isn’t available here. Pick a pin on the map or enter coordinates below.");
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (position) => {
-        const next = { latitude: position.coords.latitude, longitude: position.coords.longitude };
-        setLocation(next);
-        setLatitudeText(next.latitude.toFixed(6));
-        setLongitudeText(next.longitude.toFixed(6));
-        setLocationMessage(`Location added · ±${Math.round(position.coords.accuracy)}m accuracy`);
+        applyPickedCoordinates(
+          position.coords.latitude,
+          position.coords.longitude,
+          `Location added · ±${Math.round(position.coords.accuracy)}m accuracy`,
+        );
       },
       (geoError) => {
         const details = geoError.code === geoError.PERMISSION_DENIED
-          ? "Location permission was denied. Enter coordinates manually to continue."
-          : "Couldn’t get your location. Enter coordinates manually to continue.";
+          ? "Location permission was denied. Pick a pin on the map or enter coordinates manually."
+          : "Couldn’t get your location. Pick a pin on the map or enter coordinates manually.";
         setLocationMessage(details);
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
@@ -1256,28 +1622,34 @@ function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) 
           <div className="voice-panel">
             <div className="voice-orb-wrap">
               <div className={`voice-orbit ${listening ? "is-listening" : ""}`} />
-              <button className={`voice-orb ${listening ? "is-listening" : ""}`} onClick={listening ? () => recognitionRef.current?.stop() : startListening} aria-label={listening ? "Stop voice capture" : "Start voice report"}>
+              <button className={`voice-orb ${listening ? "is-listening" : ""}`} onClick={listening ? stopListening : startListening} aria-label={listening ? "Stop voice capture" : "Start voice report"}>
                 {listening ? <AudioLines size={25} /> : <Mic size={25} />}
               </button>
             </div>
-            <div className="voice-state">{listening ? "Listening to your report…" : "Tap to tell us what happened"}</div>
-            <div className="voice-substate">{listening ? "Your words will appear in the box below" : "You can edit your words before sending"}</div>
+            <div className="voice-state">{transcribingAudio ? "Transcribing your audio…" : listening ? "Listening to your report…" : "Tap to tell us what happened"}</div>
+            <div className="voice-substate">{listening ? "Tap again to finish · your words appear below" : "You can edit your words before sending"}</div>
             <div className="voice-wave" aria-hidden="true">{Array.from({ length: 31 }, (_, index) => <i key={index} style={{ "--wave-height": `${10 + ((index * 17) % 25)}px`, "--wave-delay": `${(index % 7) * 0.08}s` }} />)}</div>
           </div>
           <div className="field-label-row"><label htmlFor="report-transcript">YOUR REPORT</label><label className="field-language"><span>IN</span><select value={language} onChange={(event) => setLanguage(event.target.value)}>{LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select><ChevronDown size={16} /></label></div>
           <textarea id="report-transcript" className="transcript-input" value={reportText} onChange={(event) => { setTranscript(event.target.value); setLiveTranscript(""); setSpeechConfidence(1); }} placeholder="For example: There’s a large pothole near the school entrance…" maxLength={2000} />
           <div className="transcript-footer"><span><ShieldCheck size={15} /> Only the transcript is sent with your report.</span><span>{reportText.length}/2000</span></div>
           <div className="capture-location-row">
-            <button className={`location-button ${location ? "location-set" : ""}`} onClick={captureLocation}><LocateFixed size={16} />{location ? "Location added" : "Add my location"}</button>
-            <span>or enter coordinates</span>
+            <button type="button" className={`location-button ${location ? "location-set" : ""}`} onClick={captureLocation}><LocateFixed size={16} />{location ? "Location added" : "Add my location"}</button>
+            <button type="button" className="subtle-button" onClick={centerOnSelectedCity}>Center on {region?.city || "city"}</button>
             <input aria-label="Latitude" value={latitudeText} onChange={(event) => setLatitudeText(event.target.value)} placeholder="Latitude" inputMode="decimal" />
             <input aria-label="Longitude" value={longitudeText} onChange={(event) => setLongitudeText(event.target.value)} placeholder="Longitude" inputMode="decimal" />
           </div>
           {locationMessage && <div className="location-message"><MapPin size={14} />{locationMessage}</div>}
-          <div className="manual-location-tip"><MapPin size={14} /> Your location helps find nearby reports. A clear landmark works too.</div>
+          <LeafletPinPicker
+            latitude={Number.isFinite(Number(latitudeText)) && latitudeText.trim() ? Number(latitudeText) : location?.latitude}
+            longitude={Number.isFinite(Number(longitudeText)) && longitudeText.trim() ? Number(longitudeText) : location?.longitude}
+            region={region}
+            onPick={(lat, lng) => applyPickedCoordinates(lat, lng, "Pin adjusted on map")}
+          />
         </> : <>
-          {analysis?.read_back_summary && <div className="readback-card"><div className="readback-icon"><AudioLines size={18} /></div><p>{analysis.read_back_summary}</p><button className="readback-play" onClick={playSummary} aria-label="Play report summary"><Volume2 size={17} /></button></div>}
+          {analysis?.read_back_summary && <div className="readback-card"><div className="readback-icon"><AudioLines size={18} /></div><p>{analysis.read_back_summary}</p><button type="button" className="readback-play" onClick={playSummary} aria-label="Play report summary"><Volume2 size={17} /></button></div>}
           {analysis?.follow_up_question && analysis.missing_slots?.length > 0 && <div className="follow-up-note"><Sparkles size={15} /><span>{analysis.follow_up_question}</span></div>}
+          <label className="form-field"><span>TRANSCRIPT (EDITABLE)</span><textarea className="transcript-input compact-transcript" value={reportText} onChange={(event) => { setTranscript(event.target.value); setLiveTranscript(""); }} maxLength={2000} /></label>
           <label className="form-field"><span>WHAT’S THE ISSUE?</span><select value={category} onChange={(event) => setCategory(event.target.value)}><option value="">Choose a road issue</option>{CATEGORIES.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
           <div className="form-grid">
             <label className="form-field"><span>NEARBY LANDMARK</span><input value={landmark} onChange={(event) => setLandmark(event.target.value)} placeholder="School gate, bus stop…" maxLength={300} /></label>
@@ -1320,7 +1692,7 @@ function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) 
   </div>;
 }
 
-function TicketDrawer({ complaint, onClose, onUpdated }) {
+function TicketDrawer({ complaint, roleSession, onRequestOfficerLogin, onClose, onUpdated }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [discussion, setDiscussion] = useState(null);
@@ -1332,8 +1704,18 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
   const [reopenMode, setReopenMode] = useState(false);
   const [reopenNote, setReopenNote] = useState("");
   const [reopenPhoto, setReopenPhoto] = useState(null);
+  const [assignedDept, setAssignedDept] = useState(complaint.assigned_department || "");
+  const [progressNote, setProgressNote] = useState(complaint.progress_note || "");
+  const [completionPhoto, setCompletionPhoto] = useState(null);
+  const [completionPreview, setCompletionPreview] = useState("");
   const fileRef = useRef(null);
+  const completionFileRef = useRef(null);
   const isCitizenVerify = complaint.status === "Marked Resolved";
+  const isOfficer = roleSession?.role === "officer";
+
+  useEffect(() => () => {
+    if (completionPreview) URL.revokeObjectURL(completionPreview);
+  }, [completionPreview]);
 
   const loadDiscussion = useCallback(async () => {
     setDiscussionLoading(true);
@@ -1438,17 +1820,69 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
     }
   };
 
+  const chooseCompletionPhoto = (event) => {
+    const selected = event.target.files?.[0] || null;
+    setError("");
+    if (selected && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(selected.type)) {
+      setError("Choose a JPG, PNG, WebP or GIF image.");
+      return;
+    }
+    if (selected && selected.size > 10 * 1024 * 1024) {
+      setError("Choose an image smaller than 10 MB.");
+      return;
+    }
+    if (completionPreview) URL.revokeObjectURL(completionPreview);
+    setCompletionPreview(selected ? URL.createObjectURL(selected) : "");
+    setCompletionPhoto(selected);
+  };
+
+  const removeCompletionPhoto = () => {
+    if (completionPreview) URL.revokeObjectURL(completionPreview);
+    setCompletionPreview("");
+    setCompletionPhoto(null);
+    if (completionFileRef.current) completionFileRef.current.value = "";
+  };
+
   const advanceStatus = async () => {
+    if (!isOfficer) {
+      onRequestOfficerLogin?.();
+      return;
+    }
     const nextStatus = complaint.allowed_next_statuses?.[0];
     if (!nextStatus) return;
     setBusy(true);
     setError("");
     try {
-      const updated = await api(`/api/complaints/${encodeURIComponent(complaint.complaint_id)}/status`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ new_status: nextStatus, actor: "Simulated Municipal Queue" }),
-      });
+      const headers = {
+        "X-FixLoop-Role": roleSession.role,
+        "X-Officer-Token": roleSession.token,
+      };
+      let updated;
+      if (completionPhoto) {
+        const data = new FormData();
+        data.append("new_status", nextStatus);
+        data.append("actor", "Municipal Officer");
+        if (assignedDept.trim()) data.append("assigned_department", assignedDept.trim());
+        if (progressNote.trim()) data.append("progress_note", progressNote.trim());
+        data.append("photo", completionPhoto);
+        updated = await api(`/api/complaints/${encodeURIComponent(complaint.complaint_id)}/status`, {
+          method: "PATCH",
+          headers,
+          body: data,
+        });
+      } else {
+        updated = await api(`/api/complaints/${encodeURIComponent(complaint.complaint_id)}/status`, {
+          method: "PATCH",
+          headers: { ...headers, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            new_status: nextStatus,
+            actor: "Municipal Officer",
+            assigned_department: assignedDept.trim() || null,
+            progress_note: progressNote.trim() || null,
+          }),
+        });
+      }
+      removeCompletionPhoto();
       onUpdated(updated);
     } catch (requestError) {
       setError(requestError.message || API_ERROR);
@@ -1463,7 +1897,7 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
       <div className="drawer-content">
         <div className="ticket-category"><span className="ticket-category-icon"><CategoryIcon name={complaint.category} size={22} /></span><span><h2 id="ticket-heading">{complaint.category}</h2><p><MapPin size={16} /> {complaint.landmark || "Location not set"}</p></span></div>
         <StatusPill status={complaint.status} />
-        <div className="ticket-meta-grid"><div><span>PRIORITY</span><strong className={`priority-text priority-${complaint.severity.toLowerCase()}`}><i />{complaint.severity}</strong></div><div><span>REPORTED</span><strong>{formatDate(complaint.created_at)}</strong></div><div><span>LANGUAGE</span><strong>{LANGUAGES.find((item) => item.value === complaint.language)?.label || complaint.language}</strong></div><div><span>NEIGHBOURS</span><strong>{complaint.support_count || 1} supporting</strong></div></div>
+        <div className="ticket-meta-grid"><div><span>PRIORITY</span><strong className={`priority-text priority-${complaint.severity.toLowerCase()}`}><i />{complaint.severity}</strong></div><div><span>REPORTED</span><strong>{formatDate(complaint.created_at)}</strong></div><div><span>LANGUAGE</span><strong>{LANGUAGES.find((item) => item.value === complaint.language)?.label || complaint.language}</strong></div><div><span>NEIGHBOURS</span><strong>{complaint.support_count || 1} supporting</strong></div>{complaint.assigned_department && <div><span>DEPARTMENT</span><strong>{complaint.assigned_department}</strong></div>}{complaint.progress_note && <div><span>REPAIR NOTE</span><strong>{complaint.progress_note}</strong></div>}</div>
         {complaint.raw_transcript && <div className="transcript-quote"><span>THE ORIGINAL REPORT</span><p>“{complaint.raw_transcript}”</p></div>}
         {(complaint.photo_url || complaint.evidence?.some((item) => item.photo_url)) && <div className="evidence-preview"><span>PHOTO EVIDENCE</span><div className="evidence-thumbnails">{[complaint.photo_url, ...(complaint.evidence || []).map((item) => item.photo_url)].filter(Boolean).map((url, index) => <img key={`${url}-${index}`} src={mediaUrl(url)} alt={`Report evidence ${index + 1}`} />)}</div></div>}
         {Number.isFinite(complaint.latitude) && <a className="ticket-map-link" href={`https://www.openstreetmap.org/?mlat=${complaint.latitude}&mlon=${complaint.longitude}#map=17/${complaint.latitude}/${complaint.longitude}`} target="_blank" rel="noreferrer"><MapPin size={18} /><span><strong>View on OpenStreetMap</strong><small>{complaint.latitude.toFixed(5)}, {complaint.longitude.toFixed(5)}</small></span><ArrowRight size={14} /></a>}
@@ -1534,11 +1968,57 @@ function TicketDrawer({ complaint, onClose, onUpdated }) {
           </>}
         </div>}
 
-        {!isCitizenVerify && complaint.allowed_next_statuses?.length > 0 && <div className="operator-action">
-          <span className="verify-eyebrow"><ShieldCheck size={15} /> CITY TEAM ACTION</span>
-          <p>Move this report to its next workflow step.</p>
-          <button className="primary-button full-button" onClick={advanceStatus} disabled={busy}>{busy ? "Updating…" : <>Move to {complaint.allowed_next_statuses[0]} <ArrowRight size={18} /></>}</button>
-        </div>}
+        {!isCitizenVerify && complaint.allowed_next_statuses?.length > 0 && (
+          isOfficer ? (
+            <div className="operator-action">
+              <span className="verify-eyebrow"><ShieldCheck size={15} /> MUNICIPAL OFFICER WORKFLOW</span>
+              <p>Assign a city department, record repair progress, and advance to the next workflow step.</p>
+              <label className="form-field">
+                <span>ASSIGNED DEPARTMENT</span>
+                <select value={assignedDept} onChange={(e) => setAssignedDept(e.target.value)}>
+                  <option value="">Select department (optional)</option>
+                  <option value="Road Surface & Asphalt Unit">Road Surface &amp; Asphalt Unit</option>
+                  <option value="Stormwater & Drainage Unit">Stormwater &amp; Drainage Unit</option>
+                  <option value="Sewerage & Safety Rapid Team">Sewerage &amp; Safety Rapid Team</option>
+                  <option value="Civil Works & Shoulder Crew">Civil Works &amp; Shoulder Crew</option>
+                  <option value="Electrical & Lighting Maintenance">Electrical &amp; Lighting Maintenance</option>
+                </select>
+              </label>
+              <label className="form-field">
+                <span>REPAIR PROGRESS NOTE</span>
+                <textarea
+                  value={progressNote}
+                  onChange={(e) => setProgressNote(e.target.value)}
+                  placeholder="Inspection findings, crew dispatch, or completion summary…"
+                  maxLength={600}
+                />
+              </label>
+              <div className="evidence-field">
+                <div><strong>COMPLETION EVIDENCE <small>OPTIONAL</small></strong><p>Attach a repair photo when updating or marking resolved.</p></div>
+                <input ref={completionFileRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={chooseCompletionPhoto} hidden />
+                <button type="button" className="upload-button" onClick={() => completionFileRef.current?.click()}><Upload size={15} />{completionPhoto ? "Change photo" : "Add photo"}</button>
+              </div>
+              {completionPhoto && (
+                <div className="photo-chip">
+                  <img src={completionPreview} alt="" />
+                  <span><CheckCircle2 size={14} />{completionPhoto.name}</span>
+                  <button type="button" onClick={removeCompletionPhoto} aria-label="Remove completion photo"><X size={14} /></button>
+                </div>
+              )}
+              <button className="primary-button full-button" onClick={advanceStatus} disabled={busy}>
+                {busy ? "Updating…" : <>Move to {complaint.allowed_next_statuses[0]} <ArrowRight size={18} /></>}
+              </button>
+            </div>
+          ) : (
+            <div className="operator-action operator-locked">
+              <span className="verify-eyebrow"><ShieldCheck size={15} /> MUNICIPAL WORKFLOW</span>
+              <p>Only authorized Municipal Officers can assign departments or advance ticket status.</p>
+              <button type="button" className="outline-button full-button" onClick={() => onRequestOfficerLogin?.()}>
+                <ShieldCheck size={16} /> Sign in as Municipal Officer
+              </button>
+            </div>
+          )
+        )}
         {complaint.status === "Verified Resolved" && <div className="verified-note"><CheckCircle2 size={16} /><span><strong>Confirmed by a resident</strong><small>The city team marked this resolved and the citizen confirmed the repair.</small></span></div>}
         {complaint.status === "Marked Resolved" && <div className="verified-note waiting-note"><Clock3 size={16} /><span><strong>Waiting for resident confirmation</strong><small>This repair is not closed until a resident verifies it.</small></span></div>}
 

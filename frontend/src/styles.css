@@ -433,3 +433,73 @@ button:disabled { cursor: not-allowed; opacity: .68; }
 @media (prefers-reduced-motion: reduce) {
   *,*::before,*::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Interactive Leaflet Map & Pin Picker */
+.leaflet-map-shell { position: relative; min-height: 510px; border-radius: 22px; overflow: hidden; border: 1px solid #d9dfd6; background: #eef2ec; }
+.leaflet-map-canvas { width: 100%; height: 100%; min-height: 510px; z-index: 1; }
+.fixloop-leaflet-marker-wrap { background: transparent; border: none; }
+.fixloop-leaflet-marker { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #ffffff; border: 3px solid var(--pin-color, #d97745); box-shadow: 0 6px 14px rgba(19, 34, 27, 0.25); pointer-events: none; }
+.fixloop-leaflet-marker i { width: 10px; height: 10px; border-radius: 50%; background: var(--pin-color, #d97745); display: block; pointer-events: none; }
+.fixloop-leaflet-marker.is-high { box-shadow: 0 0 0 5px rgba(201, 74, 56, 0.22), 0 6px 14px rgba(19, 34, 27, 0.28); }
+.fixloop-leaflet-marker.is-picker { width: 32px; height: 32px; border-width: 4px; }
+.map-empty-aside { font-size: 14px; color: #67746c; margin: 8px 0; }
+.pin-picker-wrap { margin-top: 10px; border-radius: 14px; overflow: hidden; border: 1px solid #dce2d9; background: #f8faf6; flex-shrink: 0; }
+.pin-picker-canvas { width: 100%; height: 170px; min-height: 170px; z-index: 1; }
+.pin-picker-hint { display: block; padding: 7px 12px; font-size: 12.5px; color: #5f6d64; background: #f3f6f1; }
+
+/* Voice Status Checker */
+.voice-status-card { background: #ffffff; border: 1px solid #dce3da; border-radius: 20px; padding: 20px 22px; margin-bottom: 20px; box-shadow: 0 8px 24px rgba(18, 38, 28, 0.04); }
+.voice-status-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
+.eyebrow-inline { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #1b4d3e; margin-bottom: 4px; }
+.voice-status-head h3 { margin: 0 0 4px; font-size: 20px; }
+.voice-status-head p { margin: 0; font-size: 14px; color: #606e65; }
+.voice-status-mic { display: inline-flex; align-items: center; gap: 8px; border: 1px solid #1b4d3e; background: #eef6f1; color: #1b4d3e; border-radius: 999px; padding: 10px 16px; font-weight: 700; font-size: 14px; cursor: pointer; }
+.voice-status-mic.is-listening { background: #1b4d3e; color: #ffffff; animation: pulse 1.3s infinite; }
+.voice-status-form { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.voice-status-form .search-field { flex: 1; min-width: 240px; }
+.voice-status-result { margin-top: 16px; padding-top: 16px; border-top: 1px solid #e7ece5; }
+.voice-status-reply-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #f4f8f4; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
+.voice-status-reply-row p { margin: 0; font-size: 15px; font-weight: 600; color: #193126; }
+.voice-status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+.voice-status-grid > div { background: #fafcf9; border: 1px solid #e6ece4; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.voice-status-grid span { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #6e7b73; }
+.voice-status-grid strong { font-size: 14px; color: #182b22; }
+.text-link-button { background: none; border: none; padding: 0; color: #1b4d3e; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; text-align: left; }
+.text-link-button:hover { text-decoration: underline; }
+
+/* Roads & Repairs Page */
+.roads-service-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 26px; }
+.roads-service-card { background: #ffffff; border: 1px solid #dfe5dc; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 10px; transition: border-color 0.15s ease, box-shadow 0.15s ease; }
+.roads-service-card.is-selected { border-color: #1b4d3e; box-shadow: 0 0 0 2px rgba(27, 77, 62, 0.12); }
+.roads-card-head { display: flex; align-items: center; justify-content: space-between; }
+.roads-count-badge { font-size: 12.5px; font-weight: 700; color: #1b4d3e; background: #edf5ef; padding: 4px 10px; border-radius: 999px; }
+.roads-service-card h3 { margin: 0; font-size: 18px; }
+.roads-service-card p { margin: 0; font-size: 14px; color: #5b6960; line-height: 1.45; }
+.roads-meta { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: #606d64; background: #f7f9f5; padding: 9px 11px; border-radius: 10px; }
+.roads-card-actions { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; }
+.roads-card-actions button { flex: 1; justify-content: center; }
+
+/* Citizen vs Officer Role Separation & Notifications */
+.sidebar-profile-btn { width: 100%; background: transparent; border: 1px solid transparent; border-radius: 14px; padding: 8px; text-align: left; cursor: pointer; transition: background 0.15s ease, border-color 0.15s ease; }
+.sidebar-profile-btn:hover { background: #f2f7f3; border-color: #dce4db; }
+.ops-header-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.ops-role-banner { display: flex; align-items: center; justify-content: space-between; gap: 14px; background: #fff9ef; border: 1px solid #ead8b8; border-radius: 16px; padding: 14px 18px; margin-bottom: 18px; flex-wrap: wrap; }
+.ops-role-banner strong { display: block; font-size: 15px; color: #4a3513; }
+.ops-role-banner span { font-size: 13.5px; color: #6d5833; }
+.ops-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.ops-row-main { display: grid; grid-template-columns: 2.2fr 0.9fr 1.1fr 0.8fr; align-items: center; gap: 12px; width: 100%; background: none; border: none; text-align: left; padding: 0; cursor: pointer; color: inherit; font: inherit; }
+.officer-login-dialog { width: min(460px, 94vw); background: #ffffff; border-radius: 24px; box-shadow: 0 28px 64px rgba(15, 31, 24, 0.25); overflow: hidden; }
+.officer-login-form { display: flex; flex-direction: column; gap: 14px; }
+.officer-demo-hint { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: #5c6a61; background: #f4f7f3; padding: 8px 12px; border-radius: 10px; }
+.operator-locked { background: #f8faf7; border: 1px dashed #c8d4c7; border-radius: 16px; padding: 16px; }
+.notification-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.notif-unread { background: #f1f7f2 !important; font-weight: 700; }
+.notif-read { opacity: 0.72; }
+.notif-unread-pill { font-style: normal; font-size: 11px; font-weight: 700; background: #1b4d3e; color: #ffffff; padding: 2px 7px; border-radius: 999px; margin-left: auto; }
+.compact-transcript { min-height: 74px !important; }
+@media (max-width: 780px) {
+  .ops-row { grid-template-columns: 1fr; }
+  .ops-row-main { grid-template-columns: 1fr; gap: 8px; }
+  .leaflet-map-shell, .leaflet-map-canvas { min-height: 360px; }
+}

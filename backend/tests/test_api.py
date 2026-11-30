@@ -125,25 +125,75 @@ def test_multipart_create_upload_and_full_lifecycle_verify_and_reopen(client: Te
     assert img_resp.status_code == 200
     assert img_resp.content == fake_png
 
+    # Citizen / unauthenticated caller cannot change municipal status
+    unauth_attempt = client.patch(
+        f"/api/complaints/{cid}/status",
+        json={"new_status": "Under Review"},
+    )
+    assert unauth_attempt.status_code == 403
+
+    citizen_attempt = client.patch(
+        f"/api/complaints/{cid}/status",
+        headers={"X-FixLoop-Role": "citizen"},
+        json={"new_status": "Under Review"},
+    )
+    assert citizen_attempt.status_code == 403
+
+    bad_passcode = client.post("/api/auth/login", json={"role": "officer", "passcode": "wrong"})
+    assert bad_passcode.status_code == 401
+
+    officer_login = client.post("/api/auth/login", json={"role": "officer", "passcode": "fixloop-ops"})
+    assert officer_login.status_code == 200
+    officer_headers = {
+        "X-FixLoop-Role": "officer",
+        "X-Officer-Token": officer_login.json()["token"],
+    }
+
     # 2. Invalid skip transition blocked (Received -> Assigned not allowed directly)
     bad_transition = client.patch(
         f"/api/complaints/{cid}/status",
+        headers=officer_headers,
         json={"new_status": "Assigned"},
     )
     assert bad_transition.status_code == 409
 
     # 3. Advance sequentially through Municipal Queue to Marked Resolved
     for next_status in ("Under Review", "Assigned", "Work in Progress", "Marked Resolved"):
-        step = client.patch(
-            f"/api/complaints/{cid}/status",
-            json={"new_status": next_status},
-        )
+        if next_status == "Assigned":
+            step = client.patch(
+                f"/api/complaints/{cid}/status",
+                headers=officer_headers,
+                json={
+                    "new_status": next_status,
+                    "assigned_department": "Stormwater & Roads Division",
+                    "progress_note": "Crew dispatched for trench repair",
+                },
+            )
+        elif next_status == "Marked Resolved":
+            step = client.patch(
+                f"/api/complaints/{cid}/status",
+                headers=officer_headers,
+                data={
+                    "new_status": next_status,
+                    "progress_note": "Resurfaced and inspected",
+                },
+                files={"photo": ("completion.png", fake_png, "image/png")},
+            )
+        else:
+            step = client.patch(
+                f"/api/complaints/{cid}/status",
+                headers=officer_headers,
+                json={"new_status": next_status},
+            )
         assert step.status_code == 200
         assert step.json()["status"] == next_status
+        if next_status == "Assigned":
+            assert step.json()["assigned_department"] == "Stormwater & Roads Division"
 
     # Municipal queue cannot close Marked Resolved directly
     blocked_close = client.patch(
         f"/api/complaints/{cid}/status",
+        headers=officer_headers,
         json={"new_status": "Verified Resolved"},
     )
     assert blocked_close.status_code == 409
@@ -162,13 +212,13 @@ def test_multipart_create_upload_and_full_lifecycle_verify_and_reopen(client: Te
     assert reopened["status"] == "Reopened"
     assert reopened["reopen_count"] == 1
     assert reopened["severity"] == "High"  # Escalated from Medium -> High
-    assert len(reopened["evidence"]) == 1
-    assert reopened["evidence"][0]["evidence_type"] == "reopen"
+    assert any(ev["evidence_type"] == "reopen" for ev in reopened["evidence"])
 
     # 5. Reopened ticket escalates back to Under Review -> ... -> Marked Resolved -> Verified Resolved
     for next_status in ("Under Review", "Assigned", "Work in Progress", "Marked Resolved"):
         step = client.patch(
             f"/api/complaints/{cid}/status",
+            headers=officer_headers,
             json={"new_status": next_status},
         )
         assert step.status_code == 200
@@ -185,6 +235,7 @@ def test_multipart_create_upload_and_full_lifecycle_verify_and_reopen(client: Te
     # Terminal state rejects any further status changes
     after_terminal = client.patch(
         f"/api/complaints/{cid}/status",
+        headers=officer_headers,
         json={"new_status": "Under Review"},
     )
     assert after_terminal.status_code == 409

@@ -200,8 +200,9 @@ def classify_language(
     """
     hint = normalize_language_hint(language_hint)
     text = transcript.strip()
+    latin_char_count = len(re.findall(r"[A-Za-z]", text))
 
-    # 1. Disjoint Indic Unicode blocks (100% deterministic)
+    # 1. Disjoint Indic Unicode blocks (100% deterministic when Indic script is actually dominant)
     script_counts = {
         "ta-IN": len(re.findall(r"[\u0B80-\u0BFF]", text)),
         "kn-IN": len(re.findall(r"[\u0C80-\u0CFF]", text)),
@@ -209,13 +210,19 @@ def classify_language(
         "gu-IN": len(re.findall(r"[\u0A80-\u0AFF]", text)),
     }
     top_disjoint = max(script_counts.items(), key=lambda item: item[1])
-    if top_disjoint[1] > 0:
+    if top_disjoint[1] > 0 and (
+        latin_char_count == 0
+        or (top_disjoint[1] >= 3 and top_disjoint[1] / (top_disjoint[1] + latin_char_count) >= 0.2)
+    ):
         lang = top_disjoint[0]
         return lang, 0.99, lang, lang
 
     # 2. Shared Devanagari block: disambiguate Marathi vs Hindi
     devanagari_count = len(re.findall(r"[\u0900-\u097F]", text))
-    if devanagari_count > 0:
+    if devanagari_count > 0 and (
+        latin_char_count == 0
+        or (devanagari_count >= 3 and devanagari_count / (devanagari_count + latin_char_count) >= 0.2)
+    ):
         mr_score, hi_score = _score_devanagari_hindi_vs_marathi(text)
         if mr_score > hi_score:
             conf = min(0.99, 0.80 + 0.03 * (mr_score - hi_score))
@@ -401,7 +408,7 @@ def _extract_landmark(text: str) -> str | None:
     # 1. Romanized postpositions (Hinglish, Minglish, Tanglish, Kanglish, Tenglish, Gujlish)
     romanized_post = re.search(
         r"(?:yahan|wahan|idhar|udhar|inga|anga|ithe|tithe|yethe|illi|alli|ikkada|akkada|ahiya|ahi|tya)?\s*"
-        r"([a-zA-Z0-9\.\- ]{3,50}?)\s+"
+        r"([a-zA-Z0-9\.\-'\u2019 ]{3,50}?)\s+"
         r"(?:ke\s+paas|ke\s+pass|ke\s+samne|ke\s+saamne|ke\s+bahar|ke\s+peeche|ke\s+nazdeek|ke\s+bagal|ke\s+nukkad"
         r"|jawal|javal|samor|baher|shejari|pakkathula|pakkathla|munnaadi|munnadi|ethirla|edhirla|kitta|veliya|veliye"
         r"|hatthira|hattira|hathira|pakkadalli|eduru|munde|daggara|pakkana|eduruga|mundu|bayata"
@@ -437,8 +444,8 @@ def _extract_landmark(text: str) -> str | None:
     # 3. English prepositions
     english_prep = re.search(
         r"\b(?:near|opposite|outside|beside|behind|in\s+front\s+of|next\s+to|at)\s+"
-        r"(?:the\s+)?([a-zA-Z0-9\.\- ]{3,50}?)"
-        r"(?=\s+(?:there|is|are|was|has|have|with|without|causing|blocking|and|on|which|where|for|since|during|after|from|that|this)\b|[,.;!?]|$)",
+        r"(?:the\s+)?([a-zA-Z0-9\.\-'\u2019 ]{3,50}?)"
+        r"(?=\s+(?:there|is|are|was|has|have|with|without|causing|blocking|needs|need|must|should|requires|require|looks|seems|got|became|turns|poses|creates|leads|making|completely|totally|urgent|badly|and|on|which|where|for|since|because|during|after|from|that|this)\b|[,.;!?]|$)",
         text,
         flags=re.IGNORECASE,
     )
