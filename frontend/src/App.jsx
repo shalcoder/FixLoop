@@ -213,7 +213,11 @@ function App() {
   const [communityRefresh, setCommunityRefresh] = useState(0);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All reports");
+  const [openMenu, setOpenMenu] = useState(null);
+  const regionMenuRef = useRef(null);
+  const languageMenuRef = useRef(null);
   const selectedRegion = REGIONS.find((item) => item.value === region) || DEFAULT_REGION;
+  const selectedLanguage = LANGUAGES.find((item) => item.value === language) || LANGUAGES[0];
   const regionalComplaints = complaints.filter((item) => complaintInRegion(item, selectedRegion));
 
   const loadData = useCallback(async () => {
@@ -239,6 +243,24 @@ function App() {
     const timer = window.setTimeout(() => setNotice(""), 3800);
     return () => window.clearTimeout(timer);
   }, [notice]);
+
+  useEffect(() => {
+    if (!openMenu) return undefined;
+    const handlePointer = (event) => {
+      const target = event.target;
+      if (regionMenuRef.current?.contains(target) || languageMenuRef.current?.contains(target)) return;
+      setOpenMenu(null);
+    };
+    const handleKey = (event) => {
+      if (event.key === "Escape") setOpenMenu(null);
+    };
+    document.addEventListener("mousedown", handlePointer);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handlePointer);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [openMenu]);
 
   const updateComplaint = (updated) => {
     setComplaints((items) => items.map((item) => item.complaint_id === updated.complaint_id ? updated : item));
@@ -289,14 +311,43 @@ function App() {
         </button>
 
         <div className="workspace-label">YOUR NEIGHBOURHOOD</div>
-        <label className="region-switcher">
-          <span className="region-pin"><MapPin size={18} /></span>
-          <span className="region-copy"><strong>{selectedRegion.city}</strong><small>{selectedRegion.state}</small></span>
-          <select aria-label="Select your region" value={region} onChange={(event) => changeRegion(event.target.value)}>
-            {REGIONS.map((item) => <option key={item.value} value={item.value}>{item.value}</option>)}
-          </select>
-          <ChevronDown size={18} className="muted-icon" />
-        </label>
+        <div className="region-dropdown-wrap" ref={regionMenuRef}>
+          <button
+            type="button"
+            className={`region-switcher ${openMenu === "region" ? "is-open" : ""}`}
+            aria-label="Select your region"
+            aria-haspopup="listbox"
+            aria-expanded={openMenu === "region"}
+            onClick={() => setOpenMenu((m) => (m === "region" ? null : "region"))}
+          >
+            <span className="region-pin"><MapPin size={18} /></span>
+            <span className="region-copy"><strong>{selectedRegion.city}</strong><small>{selectedRegion.state}</small></span>
+            <ChevronDown size={18} className="muted-icon" />
+          </button>
+          {openMenu === "region" && (
+            <div className="themed-menu region-menu" role="listbox" aria-label="Select your region">
+              {REGIONS.map((item) => {
+                const active = item.value === region;
+                return (
+                  <button
+                    key={item.value}
+                    type="button"
+                    role="option"
+                    aria-selected={active}
+                    className={`themed-menu-item ${active ? "is-selected" : ""}`}
+                    onClick={() => { changeRegion(item.value); setOpenMenu(null); }}
+                  >
+                    <span className="themed-menu-copy">
+                      <strong>{item.city}</strong>
+                      <small>{item.state}</small>
+                    </span>
+                    {active && <Check size={15} />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         <nav className="primary-nav" aria-label="Main navigation">
           <div className="nav-caption">CITIZEN</div>
@@ -341,13 +392,40 @@ function App() {
               </select>
               <ChevronDown size={16} aria-hidden="true" />
             </label>
-            <label className="language-control">
-              <span className="language-globe">अ</span>
-              <select aria-label="Report language" value={language} onChange={(event) => setLanguage(event.target.value)}>
-                {LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-              <ChevronDown size={16} />
-            </label>
+            <div className="language-dropdown-wrap" ref={languageMenuRef}>
+              <button
+                type="button"
+                className={`language-control ${openMenu === "language" ? "is-open" : ""}`}
+                aria-label="Report language"
+                aria-haspopup="listbox"
+                aria-expanded={openMenu === "language"}
+                onClick={() => setOpenMenu((m) => (m === "language" ? null : "language"))}
+              >
+                <span className="language-globe">अ</span>
+                <span className="language-current">{selectedLanguage.label}</span>
+                <ChevronDown size={16} />
+              </button>
+              {openMenu === "language" && (
+                <div className="themed-menu language-menu" role="listbox" aria-label="Report language">
+                  {LANGUAGES.map((item) => {
+                    const active = item.value === language;
+                    return (
+                      <button
+                        key={item.value}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        className={`themed-menu-item ${active ? "is-selected" : ""}`}
+                        onClick={() => { setLanguage(item.value); setOpenMenu(null); }}
+                      >
+                        <span>{item.label}</span>
+                        {active && <Check size={15} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             <div className="notification-wrap">
               <button className={`icon-button ${showNotifications ? "is-active" : ""}`} aria-label="Notifications" onClick={() => setShowNotifications((show) => !show)}>
                 <Bell size={22} />
