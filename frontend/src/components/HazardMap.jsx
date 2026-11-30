@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { ArrowRight, MapPin, Users } from 'lucide-react';
+import { ArrowRight, Compass, MapPin, Users } from 'lucide-react';
+import { regionCenter } from '../data/regions.js';
 import { mediaUrl } from '../utils/api.js';
 import {
   LANGUAGE_LABELS,
@@ -14,6 +15,7 @@ export default function HazardMap({
   complaints,
   loading,
   focusedComplaintId,
+  selectedRegion = null,
   onInspectInReports,
   onAdvanceInDemo,
 }) {
@@ -204,6 +206,20 @@ export default function HazardMap({
               {tab.label}
             </button>
           ))}
+          {selectedRegion && (
+            <button
+              type="button"
+              onClick={() => {
+                const map = mapRef.current;
+                if (map) map.flyTo(regionCenter(selectedRegion), 12, { duration: 0.7 });
+              }}
+              title={`Center map on ${selectedRegion.city}`}
+              className="inline-flex items-center gap-1.5 px-3 min-h-[38px] rounded-xl text-xs font-bold border border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100 transition"
+            >
+              <Compass className="w-3.5 h-3.5 text-civic-saffron" />
+              Center: {selectedRegion.city}
+            </button>
+          )}
         </div>
       </section>
 

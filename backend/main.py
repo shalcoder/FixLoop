@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated, Any
 from uuid import uuid4
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, Field, ValidationError
@@ -21,11 +21,15 @@ from database import (
     VALID_SEVERITIES,
     VALID_STATUSES,
     DomainError,
+    add_complaint_comment,
     create_or_merge_complaint,
     get_complaint,
+    get_complaint_discussion,
     get_upload_dir,
     init_db,
+    list_community_complaints,
     list_complaints,
+    set_complaint_upvote,
     transition_complaint_status,
     verify_complaint,
 )
@@ -95,6 +99,13 @@ class VerifyComplaintJson(BaseModel):
 
     confirmed: bool
     reopen_note: str | None = Field(default=None, max_length=1000)
+
+
+class DiscussionCommentCreate(BaseModel):
+    """JSON schema for posting a public neighbourhood discussion comment."""
+
+    message: str = Field(..., min_length=1, max_length=500)
+    author: str = Field(default="Neighbour", min_length=1, max_length=60)
 
 
 def _load_local_env() -> None:
@@ -646,6 +657,55 @@ async def verify_complaint_endpoint(complaint_id: str, request: Request) -> dict
         confirmed=confirmed,
         reopen_note=reopen_note,
         photo_url=photo_url,
+    )
+
+
+@app.get("/api/community", tags=["Community"])
+async def list_community_endpoint(
+    x_voter_id: str | None = Header(default=None, alias="X-Voter-ID"),
+) -> dict[str, Any]:
+    """Return complaints enriched with community upvotes and comment counts."""
+    items = list_community_complaints(voter_id=x_voter_id)
+    return {"complaints": items, "count": len(items)}
+
+
+@app.put("/api/complaints/{complaint_id}/upvote", tags=["Community"])
+async def add_complaint_upvote_endpoint(
+    complaint_id: str,
+    x_voter_id: str | None = Header(default=None, alias="X-Voter-ID"),
+) -> dict[str, Any]:
+    """Record a unique per-browser citizen upvote on a complaint."""
+    return set_complaint_upvote(complaint_id, x_voter_id or "anonymous", upvoted=True)
+
+
+@app.delete("/api/complaints/{complaint_id}/upvote", tags=["Community"])
+async def remove_complaint_upvote_endpoint(
+    complaint_id: str,
+    x_voter_id: str | None = Header(default=None, alias="X-Voter-ID"),
+) -> dict[str, Any]:
+    """Remove a citizen's upvote from a complaint."""
+    return set_complaint_upvote(complaint_id, x_voter_id or "anonymous", upvoted=False)
+
+
+@app.get("/api/complaints/{complaint_id}/discussion", tags=["Community"])
+async def get_complaint_discussion_endpoint(
+    complaint_id: str,
+    x_voter_id: str | None = Header(default=None, alias="X-Voter-ID"),
+) -> dict[str, Any]:
+    """Return upvote status and public neighbour comments for a complaint."""
+    return get_complaint_discussion(complaint_id, voter_id=x_voter_id)
+
+
+@app.post("/api/complaints/{complaint_id}/discussion", tags=["Community"])
+async def post_complaint_discussion_endpoint(
+    complaint_id: str,
+    payload: DiscussionCommentCreate,
+) -> dict[str, Any]:
+    """Post a public neighbour comment to a complaint discussion thread."""
+    return add_complaint_comment(
+        complaint_id,
+        message=payload.message,
+        author=payload.author,
     )
 
 

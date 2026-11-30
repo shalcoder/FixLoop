@@ -1,23 +1,29 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  Bell,
   Building2,
+  CheckCircle2,
   ClipboardList,
   MapPin,
+  MessageCircle,
   Mic,
-  ShieldCheck,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import CivicDemo from './components/CivicDemo.jsx';
+import Community from './components/Community.jsx';
 import HazardMap from './components/HazardMap.jsx';
 import MyReports from './components/MyReports.jsx';
 import VoiceReport from './components/VoiceReport.jsx';
+import RegionalBackground from './components/regional/RegionalBackground.jsx';
+import { DEFAULT_REGION, REGIONS } from './data/regions.js';
 import { fetchComplaints, fetchHealth } from './utils/api.js';
 import { LANGUAGE_OPTIONS, stopSpeechSynthesis } from './utils/speech.js';
 
 const NAV_TABS = [
   { id: 'report', label: 'Voice Report', mobileLabel: 'Report', Icon: Mic },
   { id: 'reports', label: 'My Reports', mobileLabel: 'Reports', Icon: ClipboardList },
+  { id: 'community', label: 'Community', mobileLabel: 'Voice', Icon: MessageCircle },
   { id: 'map', label: 'Map View', mobileLabel: 'Map', Icon: MapPin },
   { id: 'demo', label: 'Municipal Demo', mobileLabel: 'Civic', Icon: Building2 },
 ];
@@ -25,6 +31,16 @@ const NAV_TABS = [
 export default function App() {
   const [activeTab, setActiveTab] = useState('report');
   const [language, setLanguage] = useState('auto');
+  const [regionValue, setRegionValue] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem('fixloop-region');
+      return REGIONS.some((item) => item.value === saved) ? saved : DEFAULT_REGION.value;
+    } catch {
+      return DEFAULT_REGION.value;
+    }
+  });
+  const [preselectedCategory, setPreselectedCategory] = useState('');
+  const [showNotifications, setShowNotifications] = useState(false);
   const [ttsEnabled, setTtsEnabled] = useState(true);
   const [health, setHealth] = useState({
     engine: 'built-in',
@@ -65,7 +81,18 @@ export default function App() {
     document.documentElement.lang = language === 'auto' ? 'en-IN' : language;
   }, [language]);
 
-  const pendingVerifyCount = complaints.filter((c) => c.status === 'Marked Resolved').length;
+  const selectedRegion = REGIONS.find((item) => item.value === regionValue) || DEFAULT_REGION;
+  const pendingVerifyItems = complaints.filter((c) => c.status === 'Marked Resolved');
+  const pendingVerifyCount = pendingVerifyItems.length;
+
+  const handleRegionChange = (nextValue) => {
+    setRegionValue(nextValue);
+    try {
+      window.localStorage.setItem('fixloop-region', nextValue);
+    } catch {
+      // Ignore storage error in restricted environments
+    }
+  };
 
   const handleToggleTts = () => {
     if (ttsEnabled) {
@@ -77,33 +104,76 @@ export default function App() {
   const handleSwitchTab = (tabId) => {
     stopSpeechSynthesis();
     setFocusedComplaintId(null);
+    setShowNotifications(false);
     setActiveTab(tabId);
   };
 
   const handleNavigateWithTicket = (tabId, complaintId = null) => {
     stopSpeechSynthesis();
     setFocusedComplaintId(complaintId);
+    setShowNotifications(false);
     setActiveTab(tabId);
   };
 
+  const handleReportWithCategory = (category = '') => {
+    stopSpeechSynthesis();
+    setPreselectedCategory(category);
+    setShowNotifications(false);
+    setActiveTab('report');
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-civic-canvas text-civic-navy">
-      {/* Preset A Header */}
+    <div className="relative min-h-screen flex flex-col bg-civic-canvas text-civic-navy">
+      {/* Regional Indian Monument Watermark Layer (from Regional UI Integration) */}
+      <RegionalBackground key={selectedRegion.value} region={selectedRegion} />
+
+      {/* Preset A + Orange Cultural Accent Header */}
       <header className="sticky top-0 z-30 bg-civic-navy text-white shadow-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-civic-saffron flex items-center justify-center shadow-sm">
-              <ShieldCheck className="w-5 h-5 text-white" aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="text-xl font-extrabold tracking-tight leading-none">FixLoop</h1>
-              <p className="text-xs text-slate-300 mt-0.5">
-                9-Language Voice Civic Road Repair
-              </p>
-            </div>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => handleSwitchTab('report')}
+              className="flex items-center gap-2.5 text-left"
+              aria-label="FixLoop home"
+            >
+              <span className="brand-mark" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
+              <div>
+                <h1 className="text-xl font-extrabold tracking-tight leading-none">
+                  fixloop<span className="text-[#f48c36]">.</span>
+                </h1>
+                <p className="text-xs text-slate-300 mt-0.5">
+                  9-Language Voice Civic Road Repair
+                </p>
+              </div>
+            </button>
+
+            {/* Regional Indian State/UT Watermark Switcher */}
+            <label
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700 hover:border-orange-400/70 text-xs cursor-pointer transition"
+              title={`Monument watermark: ${selectedRegion.landmark}`}
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#f48c36] shrink-0" />
+              <select
+                aria-label="Select your Indian city or region"
+                value={regionValue}
+                onChange={(e) => handleRegionChange(e.target.value)}
+                className="bg-transparent text-slate-100 font-bold text-xs outline-none cursor-pointer max-w-[120px] sm:max-w-[170px]"
+              >
+                {REGIONS.map((r) => (
+                  <option key={r.value} value={r.value} className="text-slate-900 bg-white">
+                    {r.city}, {r.state}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
-          {/* Language Selector + TTS Toggle */}
+          {/* Language Selector + Notifications + TTS Toggle */}
           <div className="flex items-center gap-2 flex-wrap max-w-full">
             <div
               role="group"
@@ -145,6 +215,55 @@ export default function App() {
               {ttsEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
               <span className="hidden sm:inline">{ttsEnabled ? 'Voice On' : 'Muted'}</span>
             </button>
+
+            {/* City Updates Notification Bell Popover */}
+            <div className="relative">
+              <button
+                type="button"
+                aria-label="City updates notifications"
+                onClick={() => setShowNotifications((prev) => !prev)}
+                className="relative inline-flex items-center justify-center w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition"
+              >
+                <Bell className="w-4 h-4" />
+                {pendingVerifyCount > 0 && (
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f48c36]" />
+                )}
+              </button>
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-72 rounded-2xl bg-white text-slate-900 border border-slate-200 shadow-xl p-4 z-50 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <strong className="text-xs font-extrabold uppercase tracking-wider text-civic-navy">
+                      City Updates
+                    </strong>
+                    <button
+                      type="button"
+                      onClick={() => setShowNotifications(false)}
+                      className="text-xs font-bold text-slate-500 hover:text-slate-800"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-600">
+                    {pendingVerifyCount > 0
+                      ? `${pendingVerifyCount} repair${pendingVerifyCount > 1 ? 's are' : ' is'} waiting for your confirmation.`
+                      : 'You are all caught up on city updates.'}
+                  </p>
+                  {pendingVerifyItems.slice(0, 3).map((item) => (
+                    <button
+                      key={item.complaint_id}
+                      type="button"
+                      onClick={() => handleNavigateWithTicket('reports', item.complaint_id)}
+                      className="w-full flex items-center gap-2 p-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 border border-orange-200 text-left text-xs font-bold text-orange-950 transition"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-civic-saffron shrink-0" />
+                      <span className="truncate">
+                        {item.complaint_id} · Confirm {item.category}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -203,7 +322,7 @@ export default function App() {
       </header>
 
       {/* Main Content Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8">
+      <main className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 pb-24 md:pb-8">
         {loadError && (
           <div
             role="alert"
@@ -225,6 +344,8 @@ export default function App() {
             language={language}
             ttsEnabled={ttsEnabled}
             sarvamConfigured={Boolean(health.sarvam_configured)}
+            preselectedCategory={preselectedCategory}
+            selectedRegion={selectedRegion}
             onComplaintSubmitted={async (ticket) => {
               await loadData();
               setFocusedComplaintId(ticket.complaint_id);
@@ -245,11 +366,20 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'community' && (
+          <Community
+            region={selectedRegion}
+            onOpenReportWithCategory={handleReportWithCategory}
+            onOpenDiscussion={(cid) => handleNavigateWithTicket('reports', cid)}
+          />
+        )}
+
         {activeTab === 'map' && (
           <HazardMap
             complaints={complaints}
             loading={loadingComplaints}
             focusedComplaintId={focusedComplaintId}
+            selectedRegion={selectedRegion}
             onInspectInReports={(cid) => handleNavigateWithTicket('reports', cid)}
             onAdvanceInDemo={(cid) => handleNavigateWithTicket('demo', cid)}
           />
@@ -271,7 +401,7 @@ export default function App() {
         aria-label="Mobile bottom navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-300 shadow-lg pb-[env(safe-area-inset-bottom)]"
       >
-        <div className="grid grid-cols-4">
+        <div className="grid grid-cols-5">
           {NAV_TABS.map(({ id, mobileLabel, Icon }) => {
             const active = activeTab === id;
             return (

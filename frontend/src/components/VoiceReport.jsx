@@ -36,6 +36,7 @@ import {
   speakText,
   stopSpeechSynthesis,
 } from '../utils/speech.js';
+import { regionCenter } from '../data/regions.js';
 import { CATEGORIES, LANGUAGE_LABELS, SEVERITIES, SEVERITY_STYLES } from '../utils/uiConstants.js';
 
 const DEFAULT_CHENNAI_CENTER = [13.0418, 80.2341];
@@ -54,6 +55,8 @@ export default function VoiceReport({
   language,
   ttsEnabled,
   sarvamConfigured = false,
+  preselectedCategory = '',
+  selectedRegion = null,
   onComplaintSubmitted,
   onNavigate,
 }) {
@@ -103,6 +106,13 @@ export default function VoiceReport({
     });
   };
 
+  // Sync quick-category selection from Community/Header
+  useEffect(() => {
+    if (preselectedCategory) {
+      updateSlots((prev) => ({ ...prev, category: preselectedCategory }));
+    }
+  }, [preselectedCategory]);
+
   // Unmount-only mic & speech cleanup
   useEffect(() => {
     return () => {
@@ -141,8 +151,9 @@ export default function VoiceReport({
       return undefined;
     }
 
-    const initialLat = slotsRef.current.latitude ?? DEFAULT_CHENNAI_CENTER[0];
-    const initialLng = slotsRef.current.longitude ?? DEFAULT_CHENNAI_CENTER[1];
+    const fallbackCenter = selectedRegion ? regionCenter(selectedRegion) : DEFAULT_CHENNAI_CENTER;
+    const initialLat = slotsRef.current.latitude ?? fallbackCenter[0];
+    const initialLng = slotsRef.current.longitude ?? fallbackCenter[1];
 
     const map = L.map(mapContainerRef.current).setView([initialLat, initialLng], 16);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -683,6 +694,36 @@ export default function VoiceReport({
 
   return (
     <div className="space-y-4">
+      {selectedRegion && (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div className="flex items-center gap-2 text-xs font-extrabold tracking-wider uppercase text-slate-600">
+            <span className="w-4 h-0.5 bg-civic-saffron rounded-full" />
+            <span>
+              {selectedRegion.city}, {selectedRegion.state} · {selectedRegion.landmark}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {CATEGORIES.map((cat) => {
+              const selected = slots.category === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => updateSlots((prev) => ({ ...prev, category: cat }))}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition ${
+                    selected
+                      ? 'bg-civic-saffron text-white border-civic-saffron shadow-sm'
+                      : 'bg-white/90 text-slate-700 border-slate-200 hover:border-orange-300'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Safety Pull-Over Notice */}
       <div className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-2.5 flex items-center gap-2.5 text-xs sm:text-sm text-amber-950">
         <ShieldAlert className="w-5 h-5 text-civic-amber shrink-0" />

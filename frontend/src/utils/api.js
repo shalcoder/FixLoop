@@ -170,3 +170,44 @@ export function verifyComplaintStatus(complaintId, { confirmed, reopenNote = '',
     }),
   });
 }
+
+export function getVoterId() {
+  const key = 'fixloop-voter-id';
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing) return existing;
+    const voterId =
+      window.crypto?.randomUUID?.() || `voter-${Math.random().toString(36).slice(2, 12)}`;
+    window.localStorage.setItem(key, voterId);
+    return voterId;
+  } catch {
+    return 'anonymous-session';
+  }
+}
+
+export function fetchCommunity(voterId = getVoterId()) {
+  return requestJson('/api/community', {
+    headers: { 'X-Voter-ID': voterId },
+  });
+}
+
+export function toggleComplaintUpvote(complaintId, currentlyUpvoted, voterId = getVoterId()) {
+  return requestJson(`/api/complaints/${encodeURIComponent(complaintId)}/upvote`, {
+    method: currentlyUpvoted ? 'DELETE' : 'PUT',
+    headers: { 'X-Voter-ID': voterId },
+  });
+}
+
+export function fetchComplaintDiscussion(complaintId, voterId = getVoterId()) {
+  return requestJson(`/api/complaints/${encodeURIComponent(complaintId)}/discussion`, {
+    headers: { 'X-Voter-ID': voterId },
+  });
+}
+
+export function postComplaintComment(complaintId, message, author = 'Neighbour') {
+  return requestJson(`/api/complaints/${encodeURIComponent(complaintId)}/discussion`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, author }),
+  });
+}

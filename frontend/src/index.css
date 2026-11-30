@@ -40,3 +40,127 @@
   font-family: inherit;
   z-index: 1;
 }
+
+/* Regional Monument Watermarks, Warli Folk Art & Orange Waveform Brand Accents */
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  background: #fdf1e6;
+  border: 1px solid #f7d9be;
+  border-radius: 10px;
+  transform: rotate(-7deg);
+  flex-shrink: 0;
+}
+
+.brand-mark span {
+  width: 4px;
+  border-radius: 4px;
+  background: #df6d22;
+  transform: rotate(7deg);
+}
+
+.brand-mark span:nth-child(1) {
+  height: 10px;
+}
+
+.brand-mark span:nth-child(2) {
+  height: 18px;
+}
+
+.brand-mark span:nth-child(3) {
+  height: 13px;
+}
+
+.regional-background {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.regional-background__artwork {
+  width: min(52vw, 560px);
+  height: min(64vh, 560px);
+  position: absolute;
+  right: -2%;
+  bottom: -2%;
+  color: #154e39;
+  opacity: 0.13;
+  object-fit: contain;
+  object-position: bottom right;
+  animation: regional-watermark-in 0.65s ease-out both;
+}
+
+.hero-folk-art {
+  width: 44%;
+  height: 92%;
+  position: absolute;
+  top: 4%;
+  right: 2%;
+  z-index: 1;
+  color: #d7e5cd;
+  opacity: 0.78;
+  pointer-events: none;
+  animation: folk-art-arrive 0.7s ease-out both;
+}
+
+.hero-monument-art {
+  width: 34%;
+  height: 94%;
+  position: absolute;
+  right: 22%;
+  bottom: -6px;
+  z-index: 1;
+  color: #d7e5cd;
+  opacity: 0.36;
+  pointer-events: none;
+  animation: folk-art-arrive 0.7s ease-out both;
+}
+
+@media (max-width: 640px) {
+  .regional-background__artwork {
+    width: 78vw;
+    height: min(44vh, 360px);
+    right: -10%;
+    opacity: 0.1;
+  }
+
+  .hero-folk-art {
+    width: 66%;
+    right: -14%;
+    opacity: 0.45;
+  }
+
+  .hero-monument-art {
+    width: 50%;
+    right: 20%;
+    opacity: 0.28;
+  }
+}
+
+@keyframes regional-watermark-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 0.13;
+    transform: none;
+  }
+}
+
+@keyframes folk-art-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 0.78;
+    transform: none;
+  }
+}

@@ -200,6 +200,29 @@ def init_db(db_path: str | Path | None = None, seed: bool = True) -> None:
 
             CREATE INDEX IF NOT EXISTS idx_history_complaint_id
                 ON status_history(complaint_id);
+
+            CREATE TABLE IF NOT EXISTS complaint_upvotes (
+                complaint_id TEXT NOT NULL,
+                voter_id TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                PRIMARY KEY (complaint_id, voter_id),
+                FOREIGN KEY (complaint_id) REFERENCES complaints(complaint_id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_upvotes_complaint_id
+                ON complaint_upvotes(complaint_id);
+
+            CREATE TABLE IF NOT EXISTS complaint_comments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                complaint_id TEXT NOT NULL,
+                author TEXT NOT NULL DEFAULT 'Neighbour',
+                message TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY (complaint_id) REFERENCES complaints(complaint_id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_comments_complaint_id
+                ON complaint_comments(complaint_id, created_at DESC);
             """
         )
 
@@ -474,6 +497,53 @@ def _seed_initial_complaints(conn: sqlite3.Connection) -> None:
                 """,
                 (item["complaint_id"], old_status, new_status, actor, changed_at),
             )
+
+    seeded_upvotes = [
+        ("FL-2026-0407", "seed-voter-1", ts(1)),
+        ("FL-2026-0407", "seed-voter-2", ts(3)),
+        ("FL-2026-0407", "seed-voter-3", ts(5)),
+        ("FL-2026-0408", "seed-voter-1", ts(6)),
+        ("FL-2026-0408", "seed-voter-4", ts(8)),
+        ("FL-2026-0409", "seed-voter-2", ts(12)),
+        ("FL-2026-0411", "seed-voter-3", ts(22)),
+    ]
+    for cid, vid, created_at in seeded_upvotes:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO complaint_upvotes (complaint_id, voter_id, created_at)
+            VALUES (?, ?, ?);
+            """,
+            (cid, vid, created_at),
+        )
+
+    seeded_comments = [
+        (
+            "FL-2026-0407",
+            "Neighbour",
+            "Two scooters splashed and skidded here during yesterday's evening peak hours.",
+            ts(7),
+        ),
+        (
+            "FL-2026-0408",
+            "Neighbour",
+            "Please place a reflective cone near the depot gate before nightfall.",
+            ts(10),
+        ),
+        (
+            "FL-2026-0410",
+            "Neighbour",
+            "Checked East Gate streetlamp — bulb is back on, confirming repair soon.",
+            ts(49),
+        ),
+    ]
+    for cid, author, message, created_at in seeded_comments:
+        conn.execute(
+            """
+            INSERT INTO complaint_comments (complaint_id, author, message, created_at)
+            VALUES (?, ?, ?, ?);
+            """,
+            (cid, author, message, created_at),
+        )
 
 
 def generate_complaint_id(conn: sqlite3.Connection) -> str:
@@ -884,3 +954,205 @@ def verify_complaint(
         ).fetchone()
         evidence_map, history_map = _fetch_children_maps(conn, [complaint_id])
         return _serialize_complaint(updated, evidence_map, history_map)
+
+
+def list_community_complaints(
+    *,
+    voter_id: str | None = None,
+    db_path: str | Path | None = None,
+) -> list[dict[str, Any]]:
+    """Return complaints enriched with upvote and discussion counts ordered by community support."""
+    clean_voter = (voter_id or "").strip()
+    with db_session(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT c.*,
+                COALESCE(u.cnt, 0) AS upvote_count,
+                COALESCE(cm.cnt, 0) AS comment_count
+            FROM complaints c
+            LEFT JOIN (
+                SELECT complaint_id, COUNT(*) AS cnt
+                FROM complaint_upvotes
+                GROUP BY complaint_id
+            ) u ON u.complaint_id = c.complaint_id
+            LEFT JOIN (
+                SELECT complaint_id, COUNT(*) AS cnt
+                FROM complaint_comments
+                GROUP BY complaint_id
+            ) cm ON cm.complaint_id = c.complaint_id
+            ORDER BY upvote_count DESC, comment_count DESC, c.updated_at DESC, c.complaint_id DESC;
+            """
+        ).fetchall()
+
+        upvoted_ids: set[str] = set()
+        if clean_voter:
+            voter_rows = conn.execute(
+                "SELECT complaint_id FROM complaint_upvotes WHERE voter_id = ?;",
+                (clean_voter,),
+            ).fetchall()
+            upvoted_ids = {r["complaint_id"] for r in voter_rows}
+
+        ids = [row["complaint_id"] for row in rows]
+        evidence_map, history_map = _fetch_children_maps(conn, ids)
+        result: list[dict[str, Any]] = []
+        for row in rows:
+            serialized = _serialize_complaint(row, evidence_map, history_map)
+            serialized["upvote_count"] = int(row["upvote_count"])
+            serialized["comment_count"] = int(row["comment_count"])
+            serialized["has_upvoted"] = row["complaint_id"] in upvoted_ids
+            result.append(serialized)
+        return result
+
+
+def set_complaint_upvote(
+    complaint_id: str,
+    voter_id: str,
+    *,
+    upvoted: bool,
+    db_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Idempotently set or remove a citizen upvote for a complaint."""
+    clean_voter = (voter_id or "").strip() or "anonymous"
+    now = utc_now_iso()
+
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            "SELECT complaint_id FROM complaints WHERE complaint_id = ?;",
+            (complaint_id,),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Complaint '{complaint_id}' not found.")
+
+        if upvoted:
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO complaint_upvotes (complaint_id, voter_id, created_at)
+                VALUES (?, ?, ?);
+                """,
+                (complaint_id, clean_voter, now),
+            )
+        else:
+            conn.execute(
+                "DELETE FROM complaint_upvotes WHERE complaint_id = ? AND voter_id = ?;",
+                (complaint_id, clean_voter),
+            )
+
+        count_row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM complaint_upvotes WHERE complaint_id = ?;",
+            (complaint_id,),
+        ).fetchone()
+        has_row = conn.execute(
+            "SELECT 1 FROM complaint_upvotes WHERE complaint_id = ? AND voter_id = ?;",
+            (complaint_id, clean_voter),
+        ).fetchone()
+
+        return {
+            "complaint_id": complaint_id,
+            "upvote_count": int(count_row["cnt"]) if count_row else 0,
+            "has_upvoted": has_row is not None,
+        }
+
+
+def get_complaint_discussion(
+    complaint_id: str,
+    *,
+    voter_id: str | None = None,
+    db_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Fetch public discussion comments and upvote totals for a single complaint."""
+    clean_voter = (voter_id or "").strip()
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            "SELECT complaint_id FROM complaints WHERE complaint_id = ?;",
+            (complaint_id,),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Complaint '{complaint_id}' not found.")
+
+        upvote_row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM complaint_upvotes WHERE complaint_id = ?;",
+            (complaint_id,),
+        ).fetchone()
+        has_upvoted = False
+        if clean_voter:
+            has_row = conn.execute(
+                "SELECT 1 FROM complaint_upvotes WHERE complaint_id = ? AND voter_id = ?;",
+                (complaint_id, clean_voter),
+            ).fetchone()
+            has_upvoted = has_row is not None
+
+        comment_rows = conn.execute(
+            """
+            SELECT id, complaint_id, author, message, created_at
+            FROM complaint_comments
+            WHERE complaint_id = ?
+            ORDER BY id DESC;
+            """,
+            (complaint_id,),
+        ).fetchall()
+
+        comments = [
+            {
+                "id": int(c["id"]),
+                "complaint_id": c["complaint_id"],
+                "author": c["author"],
+                "message": c["message"],
+                "created_at": c["created_at"],
+            }
+            for c in comment_rows
+        ]
+        return {
+            "complaint_id": complaint_id,
+            "upvote_count": int(upvote_row["cnt"]) if upvote_row else 0,
+            "has_upvoted": has_upvoted,
+            "comment_count": len(comments),
+            "comments": comments,
+        }
+
+
+def add_complaint_comment(
+    complaint_id: str,
+    *,
+    message: str,
+    author: str = "Neighbour",
+    db_path: str | Path | None = None,
+) -> dict[str, Any]:
+    """Append a public neighbour discussion comment to an existing complaint."""
+    clean_message = message.strip()
+    if not clean_message:
+        raise DomainError("Comment message cannot be empty.", status_code=422)
+    clean_author = (author or "").strip() or "Neighbour"
+    now = utc_now_iso()
+
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            "SELECT complaint_id FROM complaints WHERE complaint_id = ?;",
+            (complaint_id,),
+        ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Complaint '{complaint_id}' not found.")
+
+        cursor = conn.execute(
+            """
+            INSERT INTO complaint_comments (complaint_id, author, message, created_at)
+            VALUES (?, ?, ?, ?);
+            """,
+            (complaint_id, clean_author, clean_message, now),
+        )
+        comment_id = int(cursor.lastrowid)
+        count_row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM complaint_comments WHERE complaint_id = ?;",
+            (complaint_id,),
+        ).fetchone()
+
+        return {
+            "complaint_id": complaint_id,
+            "comment_count": int(count_row["cnt"]) if count_row else 1,
+            "comment": {
+                "id": comment_id,
+                "complaint_id": complaint_id,
+                "author": clean_author,
+                "message": clean_message,
+                "created_at": now,
+            },
+        }

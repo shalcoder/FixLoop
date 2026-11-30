@@ -41,6 +41,7 @@ import {
   STATUS_STYLES,
   formatTimestamp,
 } from '../utils/uiConstants.js';
+import TicketDiscussion from './TicketDiscussion.jsx';
 
 export default function MyReports({
   complaints,
@@ -552,9 +553,23 @@ export default function MyReports({
                     </p>
                     <p className="text-xs font-mono text-slate-600 mt-2 flex items-center gap-1">
                       <MapPin className="w-3.5 h-3.5" />
-                      {item.latitude != null && item.longitude != null
-                        ? `${Number(item.latitude).toFixed(5)}, ${Number(item.longitude).toFixed(5)}`
-                        : 'No GPS'}{' '}
+                      {item.latitude != null && item.longitude != null ? (
+                        <>
+                          <span>
+                            {Number(item.latitude).toFixed(5)}, {Number(item.longitude).toFixed(5)}
+                          </span>
+                          <a
+                            href={`https://www.openstreetmap.org/?mlat=${item.latitude}&mlon=${item.longitude}#map=17/${item.latitude}/${item.longitude}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-sans font-bold text-civic-saffron underline hover:text-orange-800 ml-1"
+                          >
+                            OSM
+                          </a>
+                        </>
+                      ) : (
+                        'No GPS'
+                      )}{' '}
                       · Updated {formatTimestamp(item.updated_at)}
                     </p>
                   </div>
@@ -623,6 +638,12 @@ export default function MyReports({
                     </div>
                   </div>
                 )}
+
+                {/* Public Discussion & Upvotes */}
+                <TicketDiscussion
+                  complaintId={item.complaint_id}
+                  defaultOpen={isHighlighted}
+                />
 
                 {/* Citizen Verification Loop */}
                 {isMarkedResolved && (

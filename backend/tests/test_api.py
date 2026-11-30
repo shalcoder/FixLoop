@@ -339,3 +339,57 @@ def test_sarvam_zero_key_fallback_and_cloud_hooks(
     assert sp_ok.status_code == 200
     assert sp_ok.json()["available"] is True
     assert sp_ok.json()["provider"] == "sarvam-bulbul"
+
+
+def test_community_upvotes_and_discussion(client: TestClient) -> None:
+    headers = {"X-Voter-ID": "browser-voter-abc"}
+
+    feed = client.get("/api/community", headers=headers)
+    assert feed.status_code == 200
+    complaints = feed.json()["complaints"]
+    assert len(complaints) >= 6
+    target = next(c for c in complaints if c["complaint_id"] == "FL-2026-0407")
+    initial_upvotes = target["upvote_count"]
+    assert target["has_upvoted"] is False
+
+    # Upvote (idempotent PUT)
+    up1 = client.put("/api/complaints/FL-2026-0407/upvote", headers=headers)
+    assert up1.status_code == 200
+    assert up1.json()["has_upvoted"] is True
+    assert up1.json()["upvote_count"] == initial_upvotes + 1
+
+    up2 = client.put("/api/complaints/FL-2026-0407/upvote", headers=headers)
+    assert up2.status_code == 200
+    assert up2.json()["upvote_count"] == initial_upvotes + 1
+
+    # Remove upvote (DELETE)
+    down = client.delete("/api/complaints/FL-2026-0407/upvote", headers=headers)
+    assert down.status_code == 200
+    assert down.json()["has_upvoted"] is False
+    assert down.json()["upvote_count"] == initial_upvotes
+
+    # Discussion GET & POST
+    disc = client.get("/api/complaints/FL-2026-0407/discussion", headers=headers)
+    assert disc.status_code == 200
+    before_count = disc.json()["comment_count"]
+
+    posted = client.post(
+        "/api/complaints/FL-2026-0407/discussion",
+        json={"message": "Still flooding after light rain tonight"},
+    )
+    assert posted.status_code == 200
+    assert posted.json()["comment_count"] == before_count + 1
+    assert posted.json()["comment"]["author"] == "Neighbour"
+    assert posted.json()["comment"]["message"] == "Still flooding after light rain tonight"
+
+    # Empty message or nonexistent ticket guarded
+    assert (
+        client.post(
+            "/api/complaints/FL-2026-0407/discussion", json={"message": "   "}
+        ).status_code
+        == 422
+    )
+    assert (
+        client.get("/api/complaints/FL-9999-0000/discussion", headers=headers).status_code
+        == 404
+    )
