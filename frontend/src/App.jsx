@@ -168,6 +168,9 @@ function App() {
   const [complaints, setComplaints] = useState([]);
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [splashMinDone, setSplashMinDone] = useState(false);
+  const [splashExiting, setSplashExiting] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState("");
   const [region, setRegion] = useState(() => {
@@ -202,6 +205,18 @@ function App() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSplashMinDone(true), 950);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!showSplash || !splashMinDone || loading) return undefined;
+    setSplashExiting(true);
+    const timer = window.setTimeout(() => setShowSplash(false), 320);
+    return () => window.clearTimeout(timer);
+  }, [showSplash, splashMinDone, loading]);
 
   useEffect(() => {
     if (!notice) return undefined;
@@ -251,9 +266,19 @@ function App() {
 
   return (
     <div className="app-shell">
+      {showSplash && (
+        <div className={`app-splash ${splashExiting ? "is-exiting" : ""}`} role="status" aria-live="polite" aria-label="Loading FixLoop">
+          <div className="app-splash__card">
+            <img className="app-splash__logo" src="/symbol.png" alt="" aria-hidden="true" />
+            <div className="app-splash__brand">fixloop<span>.</span></div>
+            <p className="app-splash__tagline">Your neighbourhood, heard.</p>
+            <div className="app-splash__bar" aria-hidden="true"><span /></div>
+          </div>
+        </div>
+      )}
       <aside className="sidebar">
         <button className="brand-lockup" onClick={() => selectPage("home")} aria-label="FixLoop home">
-          <span className="brand-mark"><span /><span /><span /></span>
+          <img className="brand-mark" src="/symbol.png" alt="" aria-hidden="true" />
           <span className="brand-name">fixloop<span>.</span></span>
         </button>
 
@@ -297,7 +322,7 @@ function App() {
         <RegionalBackground key={selectedRegion.value} region={selectedRegion} />
         <header className="topbar">
           <div className="mobile-brand">
-            <span className="brand-mark"><span /><span /><span /></span>
+            <img className="brand-mark" src="/symbol.png" alt="" aria-hidden="true" />
             <span className="brand-name">fixloop<span>.</span></span>
           </div>
           <div className="crumbs"><span>FixLoop</span><span className="crumb-divider">/</span><strong>{pageTitle(page)}</strong></div>
@@ -553,6 +578,9 @@ function ReportsPage({ complaints, allCount, search, setSearch, statusFilter, se
 function CommunityPage({ region, onOpenTicket, onReport }) {
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [splashMinDone, setSplashMinDone] = useState(false);
+  const [splashExiting, setSplashExiting] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   const [error, setError] = useState("");
   const [voterId] = useState(getVoterId);
 
@@ -1005,7 +1033,7 @@ function ReportDialog({ initialLanguage, initialCategory, onClose, onCreated }) 
   return <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <section className="report-dialog" role="dialog" aria-modal="true" aria-labelledby="report-dialog-title">
       <header className="dialog-header">
-        <div className="dialog-brand"><span className="mini-brand-mark"><span /><span /><span /></span><span>FIXLOOP <i>·</i> CITIZEN REPORT</span></div>
+        <div className="dialog-brand"><img className="mini-brand-mark" src="/symbol.png" alt="" aria-hidden="true" /><span>FIXLOOP <i>·</i> CITIZEN REPORT</span></div>
         <button className="icon-button" onClick={onClose} aria-label="Close report dialog" disabled={busy}><X size={18} /></button>
       </header>
       <div className="dialog-progress"><span className={phase === "capture" ? "progress-active" : "progress-done"} /><span className={phase === "review" ? "progress-active" : ""} /></div>
