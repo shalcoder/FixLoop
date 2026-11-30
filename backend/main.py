@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
@@ -181,15 +182,42 @@ async def _save_upload_file(upload: UploadFile | None) -> str | None:
         )
 
     content = await upload.read()
+    if not content:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Uploaded image file is empty.",
+        )
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail="Uploaded image exceeds the 10 MB size limit.",
         )
-    if not content:
+    # Magic-byte MIME sniffing — reject files that lie about their extension
+    _MAGIC: tuple[tuple[bytes, str], ...] = (
+        (b"\xff\xd8\xff", ".jpg"),
+        (b"\x89PNG\r\n", ".png"),
+        (b"GIF87a", ".gif"),
+        (b"GIF89a", ".gif"),
+        (b"RIFF", ".webp"),
+    )
+    detected_ext: str | None = None
+    for magic, ext in _MAGIC:
+        if content[: len(magic)] == magic:
+            detected_ext = ext
+            break
+    if detected_ext is None and suffix == ".webp":
+        # WebP: "RIFF????WEBP" — verify bytes 8-12
+        if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+            detected_ext = ".webp"
+    if detected_ext is not None and detected_ext != suffix and not (
+        detected_ext == ".jpg" and suffix in {".jpg", ".jpeg"}
+    ):
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Uploaded image file is empty.",
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=(
+                f"File content does not match extension '{suffix}'. "
+                f"Detected format: '{detected_ext}'."
+            ),
         )
 
     filename = f"{uuid4().hex}{suffix}"
@@ -675,7 +703,8 @@ async def add_complaint_upvote_endpoint(
     x_voter_id: str | None = Header(default=None, alias="X-Voter-ID"),
 ) -> dict[str, Any]:
     """Record a unique per-browser citizen upvote on a complaint."""
-    return set_complaint_upvote(complaint_id, x_voter_id or "anonymous", upvoted=True)
+    voter = x_voter_id or f"anon-{uuid.uuid4()}"
+    return set_complaint_upvote(complaint_id, voter, upvoted=True)
 
 
 @app.delete("/api/complaints/{complaint_id}/upvote", tags=["Community"])
@@ -684,7 +713,8 @@ async def remove_complaint_upvote_endpoint(
     x_voter_id: str | None = Header(default=None, alias="X-Voter-ID"),
 ) -> dict[str, Any]:
     """Remove a citizen's upvote from a complaint."""
-    return set_complaint_upvote(complaint_id, x_voter_id or "anonymous", upvoted=False)
+    voter = x_voter_id or f"anon-{uuid.uuid4()}"
+    return set_complaint_upvote(complaint_id, voter, upvoted=False)
 
 
 @app.get("/api/complaints/{complaint_id}/discussion", tags=["Community"])

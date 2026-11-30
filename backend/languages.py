@@ -1046,7 +1046,6 @@ LANDMARK_KEYWORDS: tuple[str, ...] = (
     "university",
     "school",
     "shala",
-    "badi",
     "market",
     "bazaar",
     "junction",

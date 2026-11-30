@@ -727,7 +727,10 @@ def create_or_merge_complaint(
     """
     now = utc_now_iso()
 
+    # Use IMMEDIATE to serialise concurrent complaint inserts and avoid UNIQUE races
+    # on generate_complaint_id SELECT-then-INSERT under multi-worker Uvicorn.
     with db_session(db_path) as conn:
+        conn.execute("BEGIN IMMEDIATE;")
         if merge_into_id:
             target = conn.execute(
                 "SELECT * FROM complaints WHERE complaint_id = ?;",

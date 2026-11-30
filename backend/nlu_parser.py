@@ -1,4 +1,4 @@
-"""Multilingual NLU engine (9 Indian language families + English) and 50m Haversine deduplication."""
+"""Multilingual NLU engine (13 Indian language variants + English) and 50m Haversine deduplication."""
 
 from __future__ import annotations
 
@@ -288,14 +288,28 @@ def detect_language(transcript: str, language_hint: str | None = "auto") -> str:
 
 
 def _extract_category(text: str) -> str | None:
+    """Extract the best-matching hazard category using scored keyword matching.
+
+    Scores every category by total keyword hits (longest keyword wins ties) so that
+    a multi-cue sentence like "open manhole with waterlogging" picks the highest-scoring
+    category rather than whichever appears first in CATEGORY_KEYWORDS.
+    """
     lowered = text.lower()
+    scores: dict[str, int] = {}
     for category, keywords in CATEGORY_KEYWORDS.items():
         for kw in keywords:
+            hit = False
             if re.search(r"[a-z]", kw):
                 if re.search(rf"(?<![a-z]){re.escape(kw)}(?![a-z])", lowered):
-                    return category
+                    hit = True
             elif kw in text:
-                return category
+                hit = True
+            if hit:
+                # Longer keyword = more specific = higher score
+                scores[category] = scores.get(category, 0) + len(kw)
+
+    if scores:
+        return max(scores, key=lambda c: scores[c])
 
     ascii_words = re.findall(r"[a-z]{4,}", lowered)
     best_category: str | None = None
@@ -322,13 +336,13 @@ def _extract_category_with_ml(text: str) -> str | None:
 
 
 def _extract_severity(text: str, category: str | None) -> str:
+    """Determine severity from cue words.
+
+    Precedence: LOW (explicit minimiser) > HIGH (danger cue) > MEDIUM > category default.
+    Checking LOW first prevents mild adjectives like 'chota' from being overridden by
+    broad HIGH cues such as 'school' or 'bohot' that share the cue list for urgency.
+    """
     lowered = text.lower()
-    for cue in HIGH_SEVERITY_CUES:
-        if re.search(r"[a-z]", cue):
-            if re.search(rf"(?<![a-z]){re.escape(cue)}(?![a-z])", lowered):
-                return "High"
-        elif cue in text:
-            return "High"
 
     for cue in LOW_SEVERITY_CUES:
         if re.search(r"[a-z]", cue):
@@ -336,6 +350,13 @@ def _extract_severity(text: str, category: str | None) -> str:
                 return "Low"
         elif cue in text:
             return "Low"
+
+    for cue in HIGH_SEVERITY_CUES:
+        if re.search(r"[a-z]", cue):
+            if re.search(rf"(?<![a-z]){re.escape(cue)}(?![a-z])", lowered):
+                return "High"
+        elif cue in text:
+            return "High"
 
     for cue in MEDIUM_SEVERITY_CUES:
         if re.search(r"[a-z]", cue):
@@ -360,8 +381,10 @@ def _clean_landmark_phrase(raw_phrase: str) -> str | None:
     if not tokens:
         return None
 
+    # Keep at most 6 tokens, preferring the tail of multi-word phrases so that
+    # preamble words (e.g., "Badi … ke saamne") don't consume the actual landmark name.
     if len(tokens) > 6:
-        tokens = tokens[:6]
+        tokens = tokens[-6:]
 
     candidate = " ".join(tokens).strip()
     if len(candidate) < 3:
@@ -415,7 +438,7 @@ def _extract_landmark(text: str) -> str | None:
     english_prep = re.search(
         r"\b(?:near|opposite|outside|beside|behind|in\s+front\s+of|next\s+to|at)\s+"
         r"(?:the\s+)?([a-zA-Z0-9\.\- ]{3,50}?)"
-        r"(?=\s+(?:there|is|are|was|has|have|with|without|causing|blocking|and|on|which|where)\b|[,.;!?]|$)",
+        r"(?=\s+(?:there|is|are|was|has|have|with|without|causing|blocking|and|on|which|where|for|since|during|after|from|that|this)\b|[,.;!?]|$)",
         text,
         flags=re.IGNORECASE,
     )
