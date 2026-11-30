@@ -543,8 +543,10 @@ button:disabled { cursor: not-allowed; opacity: .68; }
   padding: 24px 32px;
 }
 .app-splash__logo {
-  transform: scale(1.55);
-  margin-bottom: 18px;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  margin-bottom: 14px;
 }
 .app-splash__brand {
   font-size: 42px;

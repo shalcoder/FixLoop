@@ -402,7 +402,7 @@ function App() {
         <div className={`app-splash ${splashExiting ? "is-exiting" : ""}`} role="status" aria-live="polite" aria-label="Loading FixLoop">
           <SplashMandala />
           <div className="app-splash__card">
-            <span className="brand-mark app-splash__logo" aria-hidden="true"><span /><span /><span /></span>
+            <img className="app-splash__logo" src="/symbol.png" alt="" aria-hidden="true" />
             <div className="app-splash__brand">fixloop<span>.</span></div>
             <p className="app-splash__tagline">Your neighbourhood, heard.</p>
             <div className="app-splash__bar" aria-hidden="true"><span /></div>
