@@ -198,18 +198,21 @@ async def _save_upload_file(upload: UploadFile | None) -> str | None:
         (b"\x89PNG\r\n", ".png"),
         (b"GIF87a", ".gif"),
         (b"GIF89a", ".gif"),
-        (b"RIFF", ".webp"),
     )
     detected_ext: str | None = None
     for magic, ext in _MAGIC:
         if content[: len(magic)] == magic:
             detected_ext = ext
             break
-    if detected_ext is None and suffix == ".webp":
-        # WebP: "RIFF????WEBP" — verify bytes 8-12
-        if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
-            detected_ext = ".webp"
-    if detected_ext is not None and detected_ext != suffix and not (
+    if detected_ext is None and content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        # WebP: "RIFF????WEBP" — verify bytes 8-12 so RIFF WAV is not accepted as WebP
+        detected_ext = ".webp"
+    if detected_ext is None:
+        raise HTTPException(
+            status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+            detail=f"File content is not a recognized image format for extension '{suffix}'.",
+        )
+    if detected_ext != suffix and not (
         detected_ext == ".jpg" and suffix in {".jpg", ".jpeg"}
     ):
         raise HTTPException(

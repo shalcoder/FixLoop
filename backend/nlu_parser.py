@@ -416,15 +416,15 @@ def _extract_landmark(text: str) -> str | None:
 
     # 2. Native-script postpositions across Devanagari (Hindi/Marathi), Tamil, Kannada, Telugu, Gujarati
     native_post_patterns = (
-        r"(?:यहाँ|यहां|वहाँ|वहां|इथे|तिथे|येथे)?\s*([\u0900-\u097FA-Za-z0-9 \-]{3,50}?)\s+"
+        r"(?:यहाँ|यहां|वहाँ|वहां|इथे|तिथे|येथे)?\s*([\u0900-\u097F\u200c\u200dA-Za-z0-9 \-]{3,50}?)\s+"
         r"(?:के\s+पास|के\s+सामने|के\s+बाहर|के\s+पीछे|के\s+नजदीक|जवळ|समोर|बाहेर|मागे|शेजारी|पाशी)",
-        r"(?:இங்கே|அங்கே)?\s*([\u0B80-\u0BFFA-Za-z0-9 \-]{3,50}?)\s+"
+        r"(?:இங்கே|அங்கே)?\s*([\u0B80-\u0BFF\u200c\u200dA-Za-z0-9 \-]{3,50}?)\s+"
         r"(?:பக்கத்தில்|பக்கத்துல|பக்கம்|முன்னால்|முன்னாடி|முன்பு|எதிரே|எதிரில்|எதிர்ல|அருகில்|அருகே|வெளியே)",
-        r"(?:ಇಲ್ಲಿ|ಅಲ್ಲಿ)?\s*([\u0C80-\u0CFFA-Za-z0-9 \-]{3,50}?)\s+"
+        r"(?:ಇಲ್ಲಿ|ಅಲ್ಲಿ)?\s*([\u0C80-\u0CFF\u200c\u200dA-Za-z0-9 \-]{3,50}?)\s+"
         r"(?:ಹತ್ತಿರ|ಹತ್ರ|ಮುಂದೆ|ಹಿಂದೆ|ಹೊರಗೆ|ಪಕ್ಕದಲ್ಲಿ|ಎದುರು)",
-        r"(?:ఇక్కడ|అక్కడ)?\s*([\u0C00-\u0C7FA-Za-z0-9 \-]{3,50}?)\s+"
+        r"(?:ఇక్కడ|అక్కడ)?\s*([\u0C00-\u0C7F\u200c\u200dA-Za-z0-9 \-]{3,50}?)\s+"
         r"(?:దగ్గర|ముందు|వెనుక|బయట|పక్కన|ఎదురుగా)",
-        r"(?:અહીં|અહીંયા|ત્યાં)?\s*([\u0A80-\u0AFFA-Za-z0-9 \-]{3,50}?)\s+"
+        r"(?:અહીં|અહીંયા|ત્યાં)?\s*([\u0A80-\u0AFF\u200c\u200dA-Za-z0-9 \-]{3,50}?)\s+"
         r"(?:પાસે|સામે|બહાર|પાછળ|નજીક|બાજુમાં)",
     )
     for pattern in native_post_patterns:
@@ -462,7 +462,7 @@ def _extract_landmark(text: str) -> str | None:
         elif kw in text:
             # Capture up to 2 preceding native words if present
             nat_match = re.search(
-                rf"(?:[\u0900-\u0DFF]+\s+){{0,2}}{re.escape(kw)}",
+                rf"(?:[\u0900-\u0DFF\u200c\u200d]+\s+){{0,2}}{re.escape(kw)}",
                 text,
             )
             if nat_match:
