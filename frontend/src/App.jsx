@@ -357,7 +357,7 @@ function App() {
           <NavButton icon={MapPin} label="Area map" active={page === "map"} onClick={() => selectPage("map")} />
           <div className="nav-caption nav-caption-spaced">CITY SERVICES</div>
           <NavButton icon={Construction} label="Roads & repairs" active={false} onClick={() => openReport("Pothole")} />
-          <NavButton icon={CircleHelp} label="How it works" active={false} onClick={() => setNotice("Tell us what needs attention. We’ll route your report to the right city team.")} />
+          <NavButton icon={CircleHelp} label="How it works" active={page === "how"} onClick={() => selectPage("how")} />
         </nav>
 
         <div className="sidebar-bottom">
@@ -479,6 +479,11 @@ function App() {
           onReport={() => openReport()}
         />}
         {page === "map" && <MapPage complaints={regionalComplaints} region={selectedRegion} loading={loading} onOpenTicket={setTicketOpen} />}
+        {page === "how" && <HowItWorksPage
+          onReport={() => openReport()}
+          onViewMap={() => selectPage("map")}
+          onViewCommunity={() => selectPage("community")}
+        />}
         {page === "operations" && <OperationsPage
           complaints={visibleOperationsComplaints}
           allComplaints={complaints}
@@ -534,7 +539,7 @@ function App() {
 }
 
 function pageTitle(page) {
-  return ({ home: "Overview", reports: "My reports", community: "Community", map: "Area map", operations: "City operations" })[page] || "Overview";
+  return ({ home: "Overview", reports: "My reports", community: "Community", map: "Area map", how: "How it works", operations: "City operations" })[page] || "Overview";
 }
 
 function NavButton({ icon: Icon, label, active, count, onClick }) {
@@ -803,6 +808,113 @@ function MapPage({ complaints, region, loading, onOpenTicket }) {
         </div>
         <p className="map-disclaimer">Illustrative {region.city} view · pins use report coordinates in this region.</p>
       </aside>
+    </div>
+  </div>;
+}
+
+const HOW_STEPS = [
+  {
+    num: "01",
+    icon: Mic,
+    tone: "green",
+    title: "Speak or type in your language",
+    body: "Report in English, Hindi, Hinglish, Tamil, Tanglish, Marathi, Kannada, Telugu, Gujarati, or Romanized mixes. FixLoop detects the hazard, severity, and landmark automatically.",
+  },
+  {
+    num: "02",
+    icon: MapPin,
+    tone: "orange",
+    title: "Pin location & 50m duplicate check",
+    body: "Lock your GPS or enter coordinates. FixLoop checks open reports within 50 metres so neighbours can merge evidence into one stronger ticket instead of splitting attention.",
+  },
+  {
+    num: "03",
+    icon: ShieldCheck,
+    tone: "blue",
+    title: "Municipal routing & live status",
+    body: "Reports enter the City Operations queue and move transparently through Received, Under Review, Assigned, Work in Progress, and Marked Resolved.",
+  },
+  {
+    num: "04",
+    icon: CheckCircle2,
+    tone: "violet",
+    title: "Citizen verification closes the loop",
+    body: "A repair is only Verified Resolved after neighbours confirm it on the ground. If it was patched poorly, anyone can reopen it with a follow-up photo.",
+  },
+];
+
+const HOW_FEATURES = [
+  {
+    icon: Sparkles,
+    title: "13 language & script variants",
+    body: "Native Indic scripts and Romanized code-switching (Hinglish, Tanglish, Minglish, Kanglish, Tenglish, Gujlish) work seamlessly with voice read-back.",
+  },
+  {
+    icon: MessageCircle,
+    title: "Community upvotes & updates",
+    body: "Browse local issues in Community, upvote urgent hazards once per browser, and post public ground updates for neighbours and city teams.",
+  },
+  {
+    icon: Compass,
+    title: "36 Indian cities & regional views",
+    body: "Switch your neighbourhood anytime in the sidebar to filter reports, area map pins, and municipal context to your city.",
+  },
+];
+
+function HowItWorksPage({ onReport, onViewMap, onViewCommunity }) {
+  return <div className="page-content inner-page how-page">
+    <div className="page-title-row">
+      <div>
+        <div className="eyebrow"><span className="eyebrow-line" />CITIZEN GUIDE · FIXLOOP</div>
+        <h1>How FixLoop works</h1>
+        <p>From a quick voice note on your street to a verified repair — built for everyday Indian neighbourhoods.</p>
+      </div>
+      <button className="primary-button" onClick={onReport}><Plus size={20} /> Report an issue</button>
+    </div>
+
+    <div className="how-steps-grid">
+      {HOW_STEPS.map((step) => (
+        <article className="how-step-card" key={step.num}>
+          <div className="how-step-top">
+            <span className={`metric-icon metric-${step.tone}`}><step.icon size={22} /></span>
+            <span className="how-step-num">{step.num}</span>
+          </div>
+          <h2>{step.title}</h2>
+          <p>{step.body}</p>
+        </article>
+      ))}
+    </div>
+
+    <section className="how-features-section">
+      <div className="section-heading compact-heading">
+        <div>
+          <div className="eyebrow"><span className="eyebrow-line" />BUILT FOR REAL STREETS</div>
+          <h2>What makes it different</h2>
+        </div>
+      </div>
+      <div className="how-features-grid">
+        {HOW_FEATURES.map((feat) => (
+          <div className="how-feature-card" key={feat.title}>
+            <span className="community-icon"><feat.icon size={20} /></span>
+            <div>
+              <strong>{feat.title}</strong>
+              <p>{feat.body}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <div className="how-cta-banner">
+      <div>
+        <strong>Spotted a pothole, open manhole, or broken streetlight?</strong>
+        <p>Takes under 30 seconds by voice or text — no login required.</p>
+      </div>
+      <div className="how-cta-actions">
+        <button className="outline-button" onClick={onViewCommunity}>Browse Community</button>
+        <button className="outline-button" onClick={onViewMap}>View Area map</button>
+        <button className="primary-button" onClick={onReport}><Mic size={20} /> Speak to report <ArrowRight size={18} /></button>
+      </div>
     </div>
   </div>;
 }
