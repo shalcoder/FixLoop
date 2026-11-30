@@ -28,9 +28,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 button:disabled { cursor: not-allowed; opacity: .68; }
 
 .app-shell { min-height: 100vh; display: flex; }
-.app-splash { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; background: radial-gradient(circle at 50% 42%, #ffffff 0%, var(--canvas) 72%); transition: opacity .32s ease, visibility .32s ease; }
+.app-splash { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 42%, #ffffff 0%, var(--canvas) 72%); transition: opacity .32s ease, visibility .32s ease; }
 .app-splash.is-exiting { opacity: 0; visibility: hidden; pointer-events: none; }
-.app-splash__card { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; animation: splash-rise .45s ease-out both; }
+.app-splash__mandala { position: absolute; top: 0; right: 0; width: min(320px, 52vw); height: auto; color: var(--deep-green); pointer-events: none; opacity: .18; animation: splash-rise .55s ease-out both; }
+.app-splash__skyline { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: min(1200px, 100vw); height: auto; pointer-events: none; opacity: .9; animation: splash-rise .6s ease-out both; }
+.app-splash__card { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; text-align: center; padding: 24px; margin-bottom: 44px; animation: splash-rise .45s ease-out both; }
 .app-splash__logo { width: 72px; height: 72px; object-fit: contain; animation: splash-float 1.8s ease-in-out infinite; }
 .app-splash__brand { margin-top: 14px; font: 800 32px/1 var(--display); letter-spacing: -1.6px; color: #18251f; }
 .app-splash__brand span { color: var(--orange); }

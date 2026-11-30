@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import RegionalBackground from "./components/regional/RegionalBackground.jsx";
 import RegionalMonumentArt from "./components/regional/RegionalMonumentArt.jsx";
+import { SplashMandala, SplashSkyline } from "./components/hero/SplashArtwork.jsx";
 import WarliCommunityArt from "./components/hero/WarliCommunityArt.jsx";
 
 const LANGUAGES = [
@@ -207,7 +208,7 @@ function App() {
   }, [loadData]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setSplashMinDone(true), 950);
+    const timer = window.setTimeout(() => setSplashMinDone(true), 1400);
     return () => window.clearTimeout(timer);
   }, []);
 
@@ -268,12 +269,14 @@ function App() {
     <div className="app-shell">
       {showSplash && (
         <div className={`app-splash ${splashExiting ? "is-exiting" : ""}`} role="status" aria-live="polite" aria-label="Loading FixLoop">
+          <SplashMandala />
           <div className="app-splash__card">
             <img className="app-splash__logo" src="/symbol.png" alt="" aria-hidden="true" />
             <div className="app-splash__brand">fixloop<span>.</span></div>
             <p className="app-splash__tagline">Your neighbourhood, heard.</p>
             <div className="app-splash__bar" aria-hidden="true"><span /></div>
           </div>
+          <SplashSkyline />
         </div>
       )}
       <aside className="sidebar">
