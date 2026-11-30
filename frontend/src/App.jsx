@@ -412,7 +412,7 @@ function App() {
       )}
       <aside className="sidebar">
         <button className="brand-lockup" onClick={() => selectPage("home")} aria-label="FixLoop home">
-          <span className="brand-mark"><span /><span /><span /></span>
+          <img className="brand-symbol" src="/symbol.png" alt="" aria-hidden="true" />
           <span className="brand-name">fixloop<span>.</span></span>
         </button>
 
@@ -493,7 +493,7 @@ function App() {
         <RegionalBackground key={selectedRegion.value} region={selectedRegion} />
         <header className="topbar">
           <div className="mobile-brand">
-            <span className="brand-mark"><span /><span /><span /></span>
+            <img className="brand-symbol" src="/symbol.png" alt="" aria-hidden="true" />
             <span className="brand-name">fixloop<span>.</span></span>
           </div>
           <div className="crumbs"><span>FixLoop</span><span className="crumb-divider">/</span><strong>{pageTitle(page)}</strong></div>
@@ -1638,7 +1638,7 @@ function ReportDialog({ initialLanguage, initialCategory, region, onClose, onCre
   return <div className="dialog-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
     <section className="report-dialog" role="dialog" aria-modal="true" aria-labelledby="report-dialog-title">
       <header className="dialog-header">
-        <div className="dialog-brand"><span className="mini-brand-mark"><span /><span /><span /></span><span>FIXLOOP <i>·</i> CITIZEN REPORT</span></div>
+        <div className="dialog-brand"><img className="brand-symbol mini-brand-symbol" src="/symbol.png" alt="" aria-hidden="true" /><span>FIXLOOP <i>·</i> CITIZEN REPORT</span></div>
         <button className="icon-button" onClick={onClose} aria-label="Close report dialog" disabled={busy}><X size={18} /></button>
       </header>
       <div className="dialog-progress"><span className={phase === "capture" ? "progress-active" : "progress-done"} /><span className={phase === "review" ? "progress-active" : ""} /></div>
